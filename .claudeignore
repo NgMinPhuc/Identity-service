@@ -1,0 +1,30 @@
+# .claudeignore
+#
+# LƯU Ý: File này KHÔNG được Claude Code enforce natively.
+# Đây là feature request chưa implement:
+#   https://github.com/anthropics/claude-code/issues/579
+#
+# Protection thực sự cho sensitive files nằm ở:
+#   .claude/settings.json  →  permissions.deny  (blocks Read tool at harness level)
+#   .claude/hooks/pre-tool-use/guard-readonly.sh  (PreToolUse hook — block exit code 2)
+#
+# File này chỉ là TÀI LIỆU Ý ĐỊNH — không có effect kỹ thuật.
+# Khi Claude Code implement tính năng này, file sẽ tự động có hiệu lực.
+
+# ── Secrets ──────────────────────────────────────────────────────────
+.env
+.env.local
+.env.prod
+*.pem
+*.key
+*.p12
+*.jks
+
+# ── Build output (binary, không cần đọc) ─────────────────────────────
+target/
+generated-sources/
+generated-test-sources/
+
+# ── Large binaries ───────────────────────────────────────────────────
+*.jar
+*.class

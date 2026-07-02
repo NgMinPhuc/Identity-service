@@ -1,0 +1,57 @@
+services:
+  # 1. PostgreSQL Database
+  db:
+    image: postgres:16-alpine
+    container_name: identity-service-postgres
+    hostname: identity-service-postgres
+    init: true
+    tty: true
+    stdin_open: true
+    ports:
+      - "5432:5432"
+    volumes:
+      - identity-service-postgres-data:/var/lib/postgresql/data
+    networks:
+      - interview-network
+    restart: no
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+
+  # 2. Web UI Database Manager
+  adminer:
+    image: adminer
+    container_name: identity-service-adminer
+    restart: no
+    ports:
+      - "8080:8080"
+    networks:
+      - interview-network
+    depends_on:
+      - db
+
+  # 3. Redis Cache & Token Blacklist
+  redis:
+    image: redis:7-alpine
+    container_name: identity-service-redis
+    hostname: identity-service-redis
+    restart: no
+    ports:
+      - "6379:6379"
+    volumes:
+      - identity-service-redis-data:/data
+    networks:
+      - interview-network
+
+volumes:
+  identity-service-postgres-data:
+    name: identity-service-postgres-data
+  identity-service-redis-data:
+    name: identity-service-redis-data
+
+networks:
+  interview-network:
+    name: interview-network
+    driver: bridge

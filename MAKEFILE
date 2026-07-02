@@ -1,0 +1,36 @@
+.PHONY: run test compile build clean spotless proto deps help
+
+run:
+	./scripts/mvn.sh run
+
+test:
+	./scripts/mvn.sh test
+
+compile:
+	./scripts/mvn.sh compile
+
+build:
+	./scripts/mvn.sh package
+
+clean:
+	./scripts/mvn.sh clean
+
+spotless:
+	./scripts/mvn.sh spotless
+
+proto:
+	./scripts/mvn.sh proto
+
+deps:
+	./scripts/mvn.sh deps
+
+help:
+	@echo "Available targets:"
+	@echo "  run       - Start the service (dev profile)"
+	@echo "  test      - Run all tests"
+	@echo "  compile   - Compile sources"
+	@echo "  build     - Build deployable JAR"
+	@echo "  clean     - Delete target/"
+	@echo "  spotless  - Auto-format Java files"
+	@echo "  proto     - Regenerate gRPC stubs"
+	@echo "  deps      - Print dependency tree"

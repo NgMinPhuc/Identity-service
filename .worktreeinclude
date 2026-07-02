@@ -1,0 +1,13 @@
+# .worktreeinclude
+# Danh sách gitignored files sẽ được tự động COPY vào mỗi worktree mới.
+# Cú pháp: giống .gitignore (glob patterns, relative to repo root)
+
+# Local environment variables (DB, Redis, JWT secret) — bắt buộc để chạy service
+.env.local
+.env
+
+# Local Claude Code overrides — giữ context developer trong worktree
+CLAUDE.local.md
+
+# Docker compose local override (nếu có customization riêng)
+infra/docker/docker-compose.override.yml

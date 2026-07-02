@@ -1,0 +1,35 @@
+# Keep the Docker build context small: copy in only the source and the
+# Maven wrapper, and let the build itself produce target/.
+
+# ── Build output (rebuilt inside the image) ─────────────────────────
+target/
+
+# ── Version control ─────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Secrets & local environment ─────────────────────────────────────
+.env
+*.local
+
+# ── Tooling & workflow (not needed at build time) ───────────────────
+.claude/
+.github/
+scripts/
+infra/
+docs/
+MAKEFILE
+
+# ── Docs & project meta ─────────────────────────────────────────────
+*.md
+tree-output.txt
+
+# ── IDEs & editors ──────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+
+# ── Logs & OS junk ──────────────────────────────────────────────────
+*.log
+logs/
+.DS_Store

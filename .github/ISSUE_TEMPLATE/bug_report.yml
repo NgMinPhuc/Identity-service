@@ -1,0 +1,72 @@
+name: Bug Report
+description: Báo lỗi trong Identity Service
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi. Điền đầy đủ thông tin để debug nhanh hơn.
+
+  - type: input
+    id: grpc-method
+    attributes:
+      label: gRPC Method
+      description: Method nào bị lỗi? (ví dụ AuthService.Login, UserService.GetProfile)
+      placeholder: "ServiceName.MethodName"
+    validations:
+      required: true
+
+  - type: input
+    id: grpc-status
+    attributes:
+      label: gRPC Status Code trả về
+      description: Status code thực tế nhận được
+      placeholder: "UNAUTHENTICATED / NOT_FOUND / INTERNAL / ..."
+    validations:
+      required: true
+
+  - type: input
+    id: trace-id
+    attributes:
+      label: traceId
+      description: Giá trị x-trace-id từ log hoặc gRPC metadata (nếu có)
+      placeholder: "uuid-v4"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Mô tả lỗi
+      description: Lỗi xảy ra như thế nào? Expected behavior là gì?
+      placeholder: |
+        **Thực tế:** ...
+        **Mong đợi:** ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Bước reproduce
+      description: Các bước để tái hiện lỗi
+      placeholder: |
+        1. Gọi AuthService.Login với payload ...
+        2. Token nhận được là ...
+        3. Gọi UserService.GetProfile với token đó
+        4. Nhận lỗi ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log liên quan
+      description: Paste log lines quanh thời điểm lỗi (bỏ passwords, tokens, PII)
+      render: text
+
+  - type: input
+    id: spring-profile
+    attributes:
+      label: Spring Profile
+      placeholder: "dev / prod / test"
+    validations:
+      required: true

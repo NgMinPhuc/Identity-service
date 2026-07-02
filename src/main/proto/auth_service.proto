@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package com.nmin.identity;
+
+import "common.proto";
+
+option java_package = "com.nmin.identity.grpc";
+option java_outer_classname = "AuthServiceProto";
+option java_multiple_files = true;
+
+service AuthService {
+  rpc Register     (RegisterRequest)     returns (RegisterResponse);
+  rpc Login        (LoginRequest)        returns (LoginResponse);
+  rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
+  rpc Logout       (LogoutRequest)       returns (LogoutResponse);
+}
+
+message RegisterRequest {
+  string email     = 1;
+  string password  = 2;
+  string username  = 3;
+  string full_name = 4;
+}
+
+message RegisterResponse {
+  string user_id   = 1;
+  string email     = 2;
+  string username  = 3;
+  string full_name = 4;
+  string message   = 5;
+}
+
+message LoginRequest {
+  string email    = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  string          access_token  = 1;
+  string          refresh_token = 2;
+  int64           expires_in    = 3;
+  string          token_type    = 4;
+  string          user_id       = 5;
+  string          email         = 6;
+  string          username      = 7;
+  string          full_name     = 8;
+  repeated string roles         = 9;
+  repeated string permissions   = 10;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message RefreshTokenResponse {
+  string access_token  = 1;
+  string refresh_token = 2;
+  int64  expires_in    = 3;
+}
+
+message LogoutRequest {
+  string access_token  = 1;
+  string refresh_token = 2;
+}
+
+message LogoutResponse {
+  string message = 1;
+}
