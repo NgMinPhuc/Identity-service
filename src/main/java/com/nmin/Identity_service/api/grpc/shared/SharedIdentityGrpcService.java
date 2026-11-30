@@ -49,6 +49,7 @@ import com.nmin.Identity_service.application.user.command.UpdateProfileCommand;
 import com.nmin.Identity_service.application.user.command.UpdateUserRoleCommand;
 import com.nmin.Identity_service.application.user.command.UpdateUserStatusCommand;
 import com.nmin.Identity_service.application.user.result.ListUsersResult;
+import com.nmin.Identity_service.application.user.service.UsernameGenerator;
 import com.nmin.Identity_service.application.user.usecase.DeleteAccountUseCase;
 import com.nmin.Identity_service.application.user.usecase.GetProfileUseCase;
 import com.nmin.Identity_service.application.user.usecase.ListUsersUseCase;
@@ -72,7 +73,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -100,11 +100,12 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
     UserRepository userRepository;
     AuthRepository authRepository;
     RoleRepository roleRepository;
+    UsernameGenerator usernameGenerator;
     SharedIdentityGrpcMapper mapper;
 
     @Override
     public void register(RegisterRequest request, StreamObserver<RegisterResponse> responseObserver) {
-        String username = generateUniqueUsername(request.getEmail());
+        String username = usernameGenerator.generateFromEmail(request.getEmail());
         registerUseCase.execute(new RegisterCommand(
                 request.getEmail(),
                 request.getPassword(),
@@ -269,22 +270,5 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
                 .orElseThrow(UserNotFoundException::new);
         List<String> roles = authRepository.findRoleNamesByAuthId(user.getAuthId());
         return mapper.toUser(user, roles);
-    }
-
-    private String generateUniqueUsername(String email) {
-        String local = email == null ? "user" : email.split("@", 2)[0];
-        String sanitized = local.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-        if (sanitized.length() < 3) {
-            sanitized = (sanitized + "_user").substring(0, Math.max(3, Math.min(sanitized.length() + 5, 40)));
-        }
-        if (sanitized.length() > 40) {
-            sanitized = sanitized.substring(0, 40);
-        }
-        String candidate = sanitized;
-        int suffix = 1;
-        while (userRepository.findByUsername(candidate).isPresent()) {
-            candidate = sanitized + "_" + suffix++;
-        }
-        return candidate;
     }
 }

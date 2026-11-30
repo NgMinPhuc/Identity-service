@@ -26,6 +26,12 @@ service-auth:
     cv-service: ${SERVICE_CLIENT_CV_SECRET_HASH:}
     ai-service: ${SERVICE_CLIENT_AI_SECRET_HASH:}
 
+# First-admin bootstrap (see README). Both empty = skipped; the hash must be BCrypt, never a raw password.
+admin-bootstrap:
+  email: ${ADMIN_BOOTSTRAP_EMAIL:}
+  password-hash: ${ADMIN_BOOTSTRAP_PASSWORD_HASH:}
+  display-name: ${ADMIN_BOOTSTRAP_DISPLAY_NAME:Admin}
+
 purge-clients:
   interview-target: ${INTERVIEW_GRPC_ADDR:${INTERVIEW_GRPC_TARGET:localhost:8102}}
   cv-target: ${CV_GRPC_ADDR:${CV_GRPC_TARGET:localhost:8104}}

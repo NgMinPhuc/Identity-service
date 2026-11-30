@@ -139,6 +139,24 @@ docker compose --profile app up -d --build
 curl http://localhost:8001/actuator/health
 ```
 
+### Create the first admin
+Production only runs the Flyway migrations, so no admin exists yet. Set these before the first start:
+
+```bash
+printf '%s' 'a-strong-password' | ./scripts/hash-secret.sh   # prints a BCrypt hash (cost 12)
+```
+
+```env
+ADMIN_BOOTSTRAP_EMAIL=admin@example.com
+ADMIN_BOOTSTRAP_PASSWORD_HASH='<hash printed above>'   # single quotes: compose would otherwise interpolate `$`
+ADMIN_BOOTSTRAP_DISPLAY_NAME=Admin
+```
+
+On start the service creates that admin if the email is unused, and logs INFO and does nothing on later restarts.
+If the email already belongs to a non-admin account it logs a WARN and does not promote it. Setting only one of the
+two variables, or a value that is not a BCrypt hash, stops the start. The same script hashes `SERVICE_CLIENT_*_SECRET_HASH`.
+`hash-secret.sh` uses `htpasswd` (local or via Docker) or Python `bcrypt`.
+
 ### 4. Build and Run
 Use the project's standard wrapper script:
 
