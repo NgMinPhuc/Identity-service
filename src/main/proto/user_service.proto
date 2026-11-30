@@ -11,7 +11,7 @@ option java_multiple_files = true;
 service UserService {
   rpc GetProfile     (GetProfileRequest)     returns (GetProfileResponse);
   rpc UpdateProfile  (UpdateProfileRequest)  returns (UpdateProfileResponse);
-  rpc ChangePassword (ChangePasswordRequest) returns (ChangePasswordResponse);
+  rpc DeleteAccount  (DeleteAccountRequest)  returns (DeleteAccountResponse);
 }
 
 message GetProfileRequest {
@@ -49,12 +49,10 @@ message UpdateProfileResponse {
   string updated_at = 7;
 }
 
-message ChangePasswordRequest {
-  string user_id      = 1;
-  string old_password = 2;
-  string new_password = 3;
+message DeleteAccountRequest {
+  string password = 1;
 }
 
-message ChangePasswordResponse {
+message DeleteAccountResponse {
   string message = 1;
 }

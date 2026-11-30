@@ -13,6 +13,7 @@ service AuthService {
   rpc Login        (LoginRequest)        returns (LoginResponse);
   rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
   rpc Logout       (LogoutRequest)       returns (LogoutResponse);
+  rpc ChangePassword (ChangePasswordRequest) returns (ChangePasswordResponse);
 }
 
 message RegisterRequest {
@@ -23,11 +24,10 @@ message RegisterRequest {
 }
 
 message RegisterResponse {
-  string user_id   = 1;
+  string auth_id   = 1;
   string email     = 2;
   string username  = 3;
-  string full_name = 4;
-  string message   = 5;
+  string message   = 4;
 }
 
 message LoginRequest {
@@ -36,16 +36,17 @@ message LoginRequest {
 }
 
 message LoginResponse {
-  string          access_token  = 1;
-  string          refresh_token = 2;
-  int64           expires_in    = 3;
-  string          token_type    = 4;
-  string          user_id       = 5;
-  string          email         = 6;
-  string          username      = 7;
-  string          full_name     = 8;
-  repeated string roles         = 9;
-  repeated string permissions   = 10;
+  string access_token  = 1;
+  string refresh_token = 2;
+  int64  expires_in    = 3;
+  string token_type    = 4;
+  UserProfile user     = 5;
+}
+
+message UserProfile {
+  string user_id     = 1;
+  string username    = 2;
+  string avatar_url  = 3;
 }
 
 message RefreshTokenRequest {
@@ -64,5 +65,14 @@ message LogoutRequest {
 }
 
 message LogoutResponse {
+  string message = 1;
+}
+
+message ChangePasswordRequest {
+  string old_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {
   string message = 1;
 }

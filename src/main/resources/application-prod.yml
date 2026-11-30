@@ -25,12 +25,6 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
 
-  # ---------- Redis (prod) ----------
-  data:
-    redis:
-      host: ${REDIS_HOST}
-      port: ${REDIS_PORT}
-
 # ---------- Logging (prod - minimal) ----------
 logging:
   level:

@@ -32,24 +32,9 @@ services:
     depends_on:
       - db
 
-  # 3. Redis Cache & Token Blacklist
-  redis:
-    image: redis:7-alpine
-    container_name: identity-service-redis
-    hostname: identity-service-redis
-    restart: no
-    ports:
-      - "6379:6379"
-    volumes:
-      - identity-service-redis-data:/data
-    networks:
-      - interview-network
-
 volumes:
   identity-service-postgres-data:
     name: identity-service-postgres-data
-  identity-service-redis-data:
-    name: identity-service-redis-data
 
 networks:
   interview-network:
