@@ -196,21 +196,6 @@
 						<id>generate</id>
 						<configuration>
 							<sourceDirectories>
-								<sourceDirectory>${project.basedir}/src/main/proto</sourceDirectory>
-							</sourceDirectories>
-							<excludes>
-								<exclude>shared/**</exclude>
-								<exclude>shared/*/*</exclude>
-							</excludes>
-						</configuration>
-					</execution>
-					<execution>
-						<id>generate-shared-proto</id>
-						<goals>
-							<goal>generate</goal>
-						</goals>
-						<configuration>
-							<sourceDirectories>
 								<sourceDirectory>${project.basedir}/src/main/proto/shared</sourceDirectory>
 							</sourceDirectories>
 						</configuration>
