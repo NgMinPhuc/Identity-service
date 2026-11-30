@@ -49,4 +49,6 @@ jobs:
           fetch-depth: 0
       - uses: bufbuild/buf-setup-action@v1
       - name: Check proto breaking changes against base branch
-        run: buf breaking src/main/proto --against ".git#branch=${{ github.base_ref }},subdir=src/main/proto"
+        run: |
+          git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
+          buf breaking src/main/proto --against ".git#branch=${{ github.base_ref }},subdir=src/main/proto"
