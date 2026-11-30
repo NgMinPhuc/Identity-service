@@ -1,5 +1,6 @@
 package com.nmin.Identity_service.api.grpc.auth;
 
+import com.nmin.Identity_service.api.grpc.RbacFixture;
 import com.nmin.Identity_service.api.grpc.TestClientIp;
 import com.nmin.identity.grpc.AuthServiceGrpc;
 import com.nmin.identity.grpc.ChangePasswordRequest;
@@ -34,10 +35,14 @@ class AuthGrpcServiceTest {
     @Autowired
     org.springframework.grpc.client.GrpcChannelFactory channelFactory;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     AuthServiceGrpc.AuthServiceBlockingStub stub;
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
+        RbacFixture.seed(jdbc);
         stub = AuthServiceGrpc.newBlockingStub(channelFactory.createChannel("test"))
                 .withInterceptors(TestClientIp.unique());
     }
@@ -322,16 +327,15 @@ class AuthGrpcServiceTest {
     // ChangePassword
     // ================================================================
 
-    // NOTE: These tests require the SecurityContext to carry an authenticated userId UUID,
-    // which is normally set by JwtAuthInterceptor from a JWT access token. In the in-process
-    // test transport there is no token flow, so SecurityContextHolder holds an anonymous
-    // principal — the mapper rejects it with INVALID_ARGUMENT before the use case is reached.
-    // Enable these tests once a test SecurityContext helper or gRPC metadata fixture is in place.
     @Nested
-    @org.junit.jupiter.api.Disabled("Requires SecurityContext with authenticated userId — use gRPC metadata fixture once available")
     class ChangePasswordTests {
 
         private static final String REGISTERED_PASSWORD = "SecurePass1!";
+
+        private AuthServiceGrpc.AuthServiceBlockingStub authedStub(String accessToken) {
+            return AuthServiceGrpc.newBlockingStub(channelFactory.createChannel("test"))
+                    .withInterceptors(TestClientIp.bearer(accessToken));
+        }
 
         @Test
         void changePassword_withValidOldPassword_returnsSuccessMessage() {
@@ -339,7 +343,7 @@ class AuthGrpcServiceTest {
             doRegister(email);
             LoginResponse login = doLogin(email, REGISTERED_PASSWORD);
 
-            ChangePasswordResponse response = stub.changePassword(
+            ChangePasswordResponse response = authedStub(login.getAccessToken()).changePassword(
                     ChangePasswordRequest.newBuilder()
                             .setOldPassword(REGISTERED_PASSWORD)
                             .setNewPassword("NewSecurePass1!")
@@ -354,7 +358,7 @@ class AuthGrpcServiceTest {
             doRegister(email);
             LoginResponse login = doLogin(email, REGISTERED_PASSWORD);
 
-            assertThatThrownBy(() -> stub.changePassword(
+            assertThatThrownBy(() -> authedStub(login.getAccessToken()).changePassword(
                     ChangePasswordRequest.newBuilder()
                             .setOldPassword(REGISTERED_PASSWORD)
                             .setNewPassword(REGISTERED_PASSWORD)
@@ -370,7 +374,7 @@ class AuthGrpcServiceTest {
             doRegister(email);
             LoginResponse login = doLogin(email, REGISTERED_PASSWORD);
 
-            assertThatThrownBy(() -> stub.changePassword(
+            assertThatThrownBy(() -> authedStub(login.getAccessToken()).changePassword(
                     ChangePasswordRequest.newBuilder()
                             .setOldPassword("WrongPassword1!")
                             .setNewPassword("NewSecurePass1!")

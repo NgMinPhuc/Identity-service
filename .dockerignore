@@ -10,7 +10,12 @@ target/
 
 # ── Secrets & local environment ─────────────────────────────────────
 .env
+.env.*
+!.env.example
 *.local
+secrets/
+*.pem
+*.key
 
 # ── Tooling & workflow (not needed at build time) ───────────────────
 .claude/
