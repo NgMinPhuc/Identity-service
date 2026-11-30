@@ -1,11 +1,11 @@
 package com.nmin.Identity_service.infrastructure.grpc;
 
+import com.ngminphuc.interview.proto.cv.CvServiceGrpc;
+import com.ngminphuc.interview.proto.interview.InterviewServiceGrpc;
 import com.nmin.Identity_service.application.auth.gateway.TokenGateway;
 import com.nmin.Identity_service.application.user.gateway.UserPurgeGateway;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
-import com.nmin.purge.grpc.PurgeServiceGrpc;
-import com.nmin.purge.grpc.PurgeUserRequest;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Metadata;
@@ -40,20 +40,32 @@ public class GrpcUserPurgeGateway implements UserPurgeGateway {
     @Override
     public void purgeInterviewAndCv(UUID userId) {
         String serviceToken = tokenGateway.generateServiceToken("identity-service");
-        purgeTarget("interview", getInterviewChannel(), userId, serviceToken);
-        purgeTarget("cv", getCvChannel(), userId, serviceToken);
+        Metadata headers = authHeaders(serviceToken);
+
+        callPurge("interview", () -> InterviewServiceGrpc.newBlockingStub(getInterviewChannel())
+                .withDeadlineAfter(properties.getDeadlineSeconds(), TimeUnit.SECONDS)
+                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers))
+                .purgeUser(com.ngminphuc.interview.proto.interview.PurgeUserRequest.newBuilder()
+                        .setUserId(userId.toString())
+                        .build()));
+
+        callPurge("cv", () -> CvServiceGrpc.newBlockingStub(getCvChannel())
+                .withDeadlineAfter(properties.getDeadlineSeconds(), TimeUnit.SECONDS)
+                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers))
+                .purgeUser(com.ngminphuc.interview.proto.cv.PurgeUserRequest.newBuilder()
+                        .setUserId(userId.toString())
+                        .build()));
     }
 
-    private void purgeTarget(String serviceName, ManagedChannel channel, UUID userId, String serviceToken) {
+    private Metadata authHeaders(String serviceToken) {
         Metadata headers = new Metadata();
         headers.put(AUTHORIZATION_KEY, "Bearer " + serviceToken);
+        return headers;
+    }
 
-        PurgeServiceGrpc.PurgeServiceBlockingStub stub = PurgeServiceGrpc.newBlockingStub(channel)
-                .withDeadlineAfter(properties.getDeadlineSeconds(), TimeUnit.SECONDS)
-                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
-
+    private void callPurge(String serviceName, Runnable rpcCall) {
         try {
-            stub.purgeUser(PurgeUserRequest.newBuilder().setUserId(userId.toString()).build());
+            rpcCall.run();
         } catch (StatusRuntimeException e) {
             log.warn("PurgeUser failed on {} service (status={}): {}", serviceName, e.getStatus().getCode(), e.getMessage());
             throw new IdentityException(

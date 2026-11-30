@@ -47,11 +47,17 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public List<User> findAllUsers(int page, int size, String statusFilter, String search) {
+        return findAllUsers(page, size, statusFilter, null, search);
+    }
+
+    @Override
+    public List<User> findAllUsers(int page, int size, String statusFilter, String roleFilter, String search) {
         int pageIndex = Math.max(0, page);
         String cleanStatus = (statusFilter != null && !statusFilter.isBlank()) ? statusFilter.trim() : null;
+        String cleanRole = (roleFilter != null && !roleFilter.isBlank()) ? roleFilter.trim() : null;
         String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
 
-        return jpaRepository.findAllWithFilters(cleanStatus, cleanSearch, PageRequest.of(pageIndex, size))
+        return jpaRepository.findAllWithFilters(cleanStatus, cleanRole, cleanSearch, PageRequest.of(pageIndex, size))
                 .stream()
                 .map(mapper::toDomain)
                 .toList();
@@ -59,10 +65,16 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public long countUsers(String statusFilter, String search) {
+        return countUsers(statusFilter, null, search);
+    }
+
+    @Override
+    public long countUsers(String statusFilter, String roleFilter, String search) {
         String cleanStatus = (statusFilter != null && !statusFilter.isBlank()) ? statusFilter.trim() : null;
+        String cleanRole = (roleFilter != null && !roleFilter.isBlank()) ? roleFilter.trim() : null;
         String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
 
-        return jpaRepository.countWithFilters(cleanStatus, cleanSearch);
+        return jpaRepository.countWithFilters(cleanStatus, cleanRole, cleanSearch);
     }
 
     @Override

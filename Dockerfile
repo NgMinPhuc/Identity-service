@@ -24,6 +24,8 @@ RUN chown app:app /app/app.jar
 
 USER app:app
 
+ENV SPRING_PROFILES_ACTIVE=prod
+
 EXPOSE 8001 8101
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \

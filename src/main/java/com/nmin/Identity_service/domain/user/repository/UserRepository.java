@@ -20,7 +20,15 @@ public interface UserRepository {
 
     List<User> findAllUsers(int page, int size, String statusFilter, String search);
 
+    default List<User> findAllUsers(int page, int size, String statusFilter, String roleFilter, String search) {
+        return findAllUsers(page, size, statusFilter, search);
+    }
+
     long countUsers(String statusFilter, String search);
+
+    default long countUsers(String statusFilter, String roleFilter, String search) {
+        return countUsers(statusFilter, search);
+    }
 
     void delete(UUID userId);
 }
