@@ -97,7 +97,7 @@ flowchart TD
 
 | Port | Protocol | Purpose | Access Level |
 |:---:|:---:|---|---|
-| **`8101`** | **gRPC** | Core business logic (Auth, Users, Admin, Token Validation) | Internal (API Gateway & Microservices) |
+| **`8101`** | **gRPC** | Core business logic (`identity.IdentityService`: auth, users, admin, JWKS, service tokens) | Internal (API Gateway & Microservices) |
 | **`8001`** | **HTTP REST** | Spring Boot Actuator (`/actuator/health`, `/actuator/prometheus`) | Internal / Orchestration Monitoring |
 
 ---
@@ -177,7 +177,8 @@ curl http://localhost:8001/actuator/health
 ```bash
 ./scripts/mvn.sh compile     # Compile Java source files
 ./scripts/mvn.sh test        # Run unit and integration test suite
-./scripts/mvn.sh proto       # Regenerate gRPC stubs from .proto contracts
+./scripts/mvn.sh proto       # Regenerate gRPC stubs from the shared proto snapshot
+./scripts/sync-proto.sh vX.Y.Z  # Re-sync src/main/proto/shared from an Interview-proto release tag
 ./scripts/mvn.sh spotless    # Automatically format Java code
 ./scripts/mvn.sh clean       # Delete target/ directory
 ```
@@ -202,7 +203,7 @@ Detailed engineering documentation is organized in the shared docs hub [`../docs
     </tr>
     <tr>
       <td>🔌 <a href="../docs/identity-service/architecture/API.md"><b>API & Contracts</b></a></td>
-      <td>gRPC service definitions (<code>AuthService</code>, <code>UserService</code>, <code>AdminService</code>, <code>IdentityService</code>), error status codes, and <code>grpcurl</code> examples.</td>
+      <td>The single gRPC contract <code>identity.IdentityService</code> (from <code>Interview-proto</code>, pinned by tag), error status codes, and <code>grpcurl</code> examples.</td>
     </tr>
     <tr>
       <td>💾 <a href="../docs/identity-service/architecture/DATABASE.md"><b>Database & Cache</b></a></td>

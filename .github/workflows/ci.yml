@@ -29,8 +29,12 @@ jobs:
         run: |
           SOURCE_FILE="src/main/proto/shared/SOURCE"
           test -f "$SOURCE_FILE"
-          SHA=$(tr -d '[:space:]' < "$SOURCE_FILE")
+          # line 1 = commit SHA, optional line 2 = ref=vX.Y.Z (release tag)
+          SHA=$(head -n1 "$SOURCE_FILE" | tr -d '[:space:]')
           echo "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          if [ "$(wc -l < "$SOURCE_FILE")" -gt 1 ]; then
+            sed -n '2p' "$SOURCE_FILE" | grep -Eq '^ref=v[0-9]+\.[0-9]+\.[0-9]+$'
+          fi
           for f in common/common.proto identity/identity.proto interview/interview.proto cv/cv_service.proto; do
             test -f "src/main/proto/shared/$f"
           done
@@ -58,10 +62,14 @@ jobs:
         with:
           fetch-depth: 0
       - uses: bufbuild/buf-setup-action@v1
-      - name: Check proto breaking changes against base branch
+      # Only the shared contract (synced from Interview-proto) is served, so only it is guarded.
+      # Config is inline because the synced folder must stay byte-identical to Interview-proto.
+      - name: Check shared proto breaking changes against base branch
+        env:
+          BUF_CFG: '{"version":"v2","modules":[{"path":"src/main/proto/shared"}],"breaking":{"use":["FILE"]}}'
         run: |
           git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
-          buf breaking src/main/proto --against ".git#branch=${{ github.base_ref }},subdir=src/main/proto"
+          buf breaking . --config "$BUF_CFG" --against ".git#branch=${{ github.base_ref }}" --against-config "$BUF_CFG"
 
   publish-image:
     name: publish-image

@@ -1,5 +1,6 @@
 package com.nmin.Identity_service.api.grpc.interceptor;
 
+import com.ngminphuc.interview.proto.identity.IdentityServiceGrpc;
 import com.nmin.Identity_service.api.grpc.GrpcErrors;
 import com.nmin.Identity_service.infrastructure.ratelimit.BucketRegistry;
 import io.grpc.Metadata;
@@ -14,6 +15,7 @@ import org.springframework.grpc.server.GlobalServerInterceptor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.Set;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -23,6 +25,11 @@ import java.time.Duration;
 public class RateLimitGrpcInterceptor implements ServerInterceptor {
 
     private static final long MAX_REQUESTS_PER_MINUTE = 10;
+
+    private static final Set<String> RATE_LIMITED_METHODS = Set.of(
+            IdentityServiceGrpc.getRegisterMethod().getFullMethodName(),
+            IdentityServiceGrpc.getLoginMethod().getFullMethodName(),
+            IdentityServiceGrpc.getRefreshMethod().getFullMethodName());
 
     private final BucketRegistry bucketRegistry;
     
@@ -38,9 +45,8 @@ public class RateLimitGrpcInterceptor implements ServerInterceptor {
             
         String methodName = call.getMethodDescriptor().getFullMethodName();
         
-        // Example: Only apply rate limiting to Auth/Login specific methods
-        if (methodName.contains("Login") || methodName.contains("Register")
-                || methodName.contains("RefreshToken") || methodName.endsWith("/Refresh")) {
+        // Only the unauthenticated credential endpoints of identity.IdentityService are rate limited
+        if (RATE_LIMITED_METHODS.contains(methodName)) {
             String clientIp = resolveClientIp(headers);
             // Allow 10 requests per minute per IP for sensitive endpoints
             String bucketKey = "rate_limit:" + clientIp;

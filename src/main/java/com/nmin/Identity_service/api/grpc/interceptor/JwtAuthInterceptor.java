@@ -34,8 +34,6 @@ public class JwtAuthInterceptor implements ServerInterceptor {
 
     static final Metadata.Key<String> AUTHORIZATION_KEY =
             Metadata.Key.of("Authorization", Metadata.ASCII_STRING_MARSHALLER);
-    static final Metadata.Key<String> INTERNAL_SERVICE_KEY =
-            Metadata.Key.of("X-Internal-Service", Metadata.ASCII_STRING_MARSHALLER);
 
     ValidateTokenUseCase validateTokenUseCase;
 
@@ -44,17 +42,10 @@ public class JwtAuthInterceptor implements ServerInterceptor {
             ServerCall<ReqT, RespT> call, Metadata headers, ServerCallHandler<ReqT, RespT> next) {
 
         String authHeader = headers.get(AUTHORIZATION_KEY);
-        String internalHeader = headers.get(INTERNAL_SERVICE_KEY);
 
-        // No token — set anonymous context or gateway context
+        // No token: anonymous context. Public RPCs run as-is, @PreAuthorize rejects the rest.
         if (authHeader == null || !authHeader.toLowerCase(Locale.ROOT).startsWith("bearer ")) {
-            SecurityContext ctx = SecurityContextHolder.createEmptyContext();
-            if ("gateway".equals(internalHeader)) {
-                var auth = new UsernamePasswordAuthenticationToken("gateway", null, 
-                        List.of(new SimpleGrantedAuthority("ROLE_GATEWAY")));
-                ctx.setAuthentication(auth);
-            }
-            return startCallWithContext(call, headers, next, ctx);
+            return startCallWithContext(call, headers, next, SecurityContextHolder.createEmptyContext());
         }
 
         ValidatedToken token;
