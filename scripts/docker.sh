@@ -43,6 +43,9 @@ case "$CMD" in
   compose-logs)
     docker compose logs -f
     ;;
+  flyway-history)
+    docker exec -it identity-service-postgres psql -U nguyenminphuc -d identity_service_db -c "SELECT * FROM flyway_schema_history;"
+    ;;
   *)
     echo "Usage: $0 <command> [args]"
     echo ""
@@ -58,6 +61,7 @@ case "$CMD" in
     echo "  down                        docker compose down"
     echo "  compose-ps                  docker compose ps"
     echo "  compose-logs                docker compose logs -f"
+    echo "  flyway-history              View Flyway migration history in PostgreSQL"
     exit 1
     ;;
 esac

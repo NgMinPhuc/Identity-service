@@ -1,0 +1,48 @@
+package com.nmin.Identity_service.application.user.usecase;
+
+import com.nmin.Identity_service.application.user.command.ListUsersCommand;
+import com.nmin.Identity_service.application.user.result.ListUsersResult;
+import com.nmin.Identity_service.application.user.result.UserSummary;
+import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.repository.UserRepository;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+public class ListUsersUseCase {
+
+    UserRepository userRepository;
+
+    @Transactional(readOnly = true)
+    public ListUsersResult execute(ListUsersCommand command) {
+        PageRules.validate(command.page(), command.size());
+
+        List<User> users = userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search());
+        long total = userRepository.countUsers(command.statusFilter(), command.search());
+
+        List<UserSummary> summaries = users.stream()
+                .map(u -> new UserSummary(
+                        u.getUserId(),
+                        u.getUsername(),
+                        u.getEmail(),
+                        u.getFullName(),
+                        u.getStatus(),
+                        u.getRole() != null ? List.of(u.getRole()) : List.of(),
+                        u.getCreatedAt()
+                ))
+                .toList();
+
+        log.info("ListUsers page={} size={} statusFilter={} search={} returned={} total={}",
+                command.page(), command.size(), command.statusFilter(), command.search(), summaries.size(), total);
+        return new ListUsersResult(summaries, total);
+    }
+}

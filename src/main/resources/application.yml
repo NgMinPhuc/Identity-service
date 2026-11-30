@@ -1,9 +1,10 @@
 server:
   port: ${PORT:8001}
-  grpc:
-    port: ${GRPC_PORT:8101}
 
 spring:
+  grpc:
+    server:
+      port: ${GRPC_PORT:8101}
   application:
     name: Identity-service
   profiles:
@@ -15,7 +16,25 @@ spring:
     hibernate:
       ddl-auto: validate
 
+jwt:
+  private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+  key-id: ${JWT_KEY_ID:}
+
+service-auth:
+  clients:
+    interview-service: ${SERVICE_CLIENT_INTERVIEW_SECRET_HASH:}
+    cv-service: ${SERVICE_CLIENT_CV_SECRET_HASH:}
+    ai-service: ${SERVICE_CLIENT_AI_SECRET_HASH:}
+
+purge-clients:
+  interview-target: ${INTERVIEW_GRPC_TARGET:localhost:8102}
+  cv-target: ${CV_GRPC_TARGET:localhost:8104}
+  deadline-seconds: ${PURGE_DEADLINE_SECONDS:5}
+
 management:
+  tracing:
+    sampling:
+      probability: 1.0
   endpoints:
     web:
       exposure:
@@ -25,7 +44,6 @@ management:
     health:
       show-details: always
   health:
-    redis:
-      enabled: true
     db:
       enabled: true
+
