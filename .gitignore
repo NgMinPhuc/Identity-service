@@ -13,6 +13,7 @@ grpc_sample_requests.md
 .env.prod
 *.local
 *.pem
+secrets/
 *.txt
 .mvn/
 docs.local/

@@ -13,7 +13,6 @@ import com.nmin.identity.grpc.UpdateProfileRequest;
 import com.nmin.identity.grpc.UpdateProfileResponse;
 import com.nmin.identity.grpc.UserServiceGrpc;
 import com.nmin.identity.grpc.UserStatus;
-import org.junit.jupiter.api.Disabled;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.BeforeEach;

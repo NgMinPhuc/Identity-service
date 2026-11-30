@@ -124,11 +124,19 @@ export JWT_KEY_ID=identity-2026-11
 export SPRING_PROFILES_ACTIVE=dev
 ```
 
-### 3. Spin Up Infrastructure
-Launch the local PostgreSQL container:
+### 3. Spin Up Infrastructure & Run with Docker
+Launch PostgreSQL only (for local `./scripts/mvn.sh run`):
 
 ```bash
-docker compose -f infra/docker/docker-compose.dev.yml up -d
+docker compose up -d
+```
+
+Or generate an RS256 key and run the containerized service with Docker Compose (`app` profile):
+
+```bash
+./scripts/gen-jwt-key.sh
+docker compose --profile app up -d --build
+curl http://localhost:8001/actuator/health
 ```
 
 ### 4. Build and Run
