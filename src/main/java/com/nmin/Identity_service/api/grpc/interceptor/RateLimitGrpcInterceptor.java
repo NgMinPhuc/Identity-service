@@ -39,7 +39,8 @@ public class RateLimitGrpcInterceptor implements ServerInterceptor {
         String methodName = call.getMethodDescriptor().getFullMethodName();
         
         // Example: Only apply rate limiting to Auth/Login specific methods
-        if (methodName.contains("Login") || methodName.contains("Register") || methodName.contains("RefreshToken")) {
+        if (methodName.contains("Login") || methodName.contains("Register")
+                || methodName.contains("RefreshToken") || methodName.endsWith("/Refresh")) {
             String clientIp = resolveClientIp(headers);
             // Allow 10 requests per minute per IP for sensitive endpoints
             String bucketKey = "rate_limit:" + clientIp;

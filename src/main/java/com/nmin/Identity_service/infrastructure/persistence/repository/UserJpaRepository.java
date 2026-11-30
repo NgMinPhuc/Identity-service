@@ -34,17 +34,20 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 
     @Query("SELECT u FROM UserEntity u WHERE u.deletedAt IS NULL " +
            "AND (CAST(:status AS string) IS NULL OR u.status = CAST(:status AS string)) " +
+           "AND (CAST(:role AS string) IS NULL OR u.role = CAST(:role AS string)) " +
            "AND (CAST(:search AS string) IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "     OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
-    Page<UserEntity> findAllWithFilters(@Param("status") String status, @Param("search") String search, Pageable pageable);
+    Page<UserEntity> findAllWithFilters(@Param("status") String status, @Param("role") String role,
+                                        @Param("search") String search, Pageable pageable);
 
     @Query("SELECT COUNT(u) FROM UserEntity u WHERE u.deletedAt IS NULL " +
            "AND (CAST(:status AS string) IS NULL OR u.status = CAST(:status AS string)) " +
+           "AND (CAST(:role AS string) IS NULL OR u.role = CAST(:role AS string)) " +
            "AND (CAST(:search AS string) IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "     OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
-    long countWithFilters(@Param("status") String status, @Param("search") String search);
+    long countWithFilters(@Param("status") String status, @Param("role") String role, @Param("search") String search);
 
     @Query("SELECT u.tokenVersion FROM UserEntity u WHERE u.userId = :userId")
     Optional<Long> findTokenVersion(@Param("userId") UUID userId);

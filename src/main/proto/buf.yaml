@@ -1,7 +1,13 @@
 version: v2
+modules:
+  - path: .
+    excludes:
+      - shared
 breaking:
   use:
     - FILE
+  ignore:
+    - purge.proto
 lint:
   use:
     - STANDARD

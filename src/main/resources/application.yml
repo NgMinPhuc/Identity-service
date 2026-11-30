@@ -27,8 +27,8 @@ service-auth:
     ai-service: ${SERVICE_CLIENT_AI_SECRET_HASH:}
 
 purge-clients:
-  interview-target: ${INTERVIEW_GRPC_TARGET:localhost:8102}
-  cv-target: ${CV_GRPC_TARGET:localhost:8104}
+  interview-target: ${INTERVIEW_GRPC_ADDR:${INTERVIEW_GRPC_TARGET:localhost:8102}}
+  cv-target: ${CV_GRPC_ADDR:${CV_GRPC_TARGET:localhost:8104}}
   deadline-seconds: ${PURGE_DEADLINE_SECONDS:5}
 
 management:

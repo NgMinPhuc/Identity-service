@@ -26,8 +26,13 @@ public class ListUsersUseCase {
     public ListUsersResult execute(ListUsersCommand command) {
         PageRules.validate(command.page(), command.size());
 
-        List<User> users = userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search());
-        long total = userRepository.countUsers(command.statusFilter(), command.search());
+        List<User> users = command.roleFilter() == null
+                ? userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search())
+                : userRepository.findAllUsers(
+                        command.page(), command.size(), command.statusFilter(), command.roleFilter(), command.search());
+        long total = command.roleFilter() == null
+                ? userRepository.countUsers(command.statusFilter(), command.search())
+                : userRepository.countUsers(command.statusFilter(), command.roleFilter(), command.search());
 
         List<UserSummary> summaries = users.stream()
                 .map(u -> new UserSummary(

@@ -24,6 +24,16 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      # Verify shared proto snapshot metadata & required files
+      - name: Verify shared proto snapshot
+        run: |
+          SOURCE_FILE="src/main/proto/shared/SOURCE"
+          test -f "$SOURCE_FILE"
+          SHA=$(tr -d '[:space:]' < "$SOURCE_FILE")
+          echo "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          for f in common/common.proto identity/identity.proto interview/interview.proto cv/cv_service.proto; do
+            test -f "src/main/proto/shared/$f"
+          done
       # Tests use H2; Docker on the runner covers any Testcontainers test.
       - name: Verify (compile, proto, test, package)
         run: ./mvnw -B -ntp verify
@@ -52,3 +62,28 @@ jobs:
         run: |
           git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
           buf breaking src/main/proto --against ".git#branch=${{ github.base_ref }},subdir=src/main/proto"
+
+  publish-image:
+    name: publish-image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/ngminphuc/identity-service:dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
