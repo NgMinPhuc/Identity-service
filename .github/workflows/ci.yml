@@ -69,6 +69,10 @@ jobs:
           BUF_CFG: '{"version":"v2","modules":[{"path":"src/main/proto/shared"}],"breaking":{"use":["FILE"]}}'
         run: |
           git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
+          # Nothing to compare against when the base branch has no shared protos yet (e.g. first release to main).
+          if ! git ls-tree -r --name-only "${{ github.base_ref }}" -- src/main/proto/shared | grep -q '\.proto$'; then
+            echo "Base branch has no shared protos; skipping breaking check."; exit 0
+          fi
           buf breaking . --config "$BUF_CFG" --against ".git#branch=${{ github.base_ref }}" --against-config "$BUF_CFG"
 
   publish-image:
