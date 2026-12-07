@@ -14,7 +14,8 @@ jobs:
     name: Commit messages follow the git-commit skill
     # Dependabot commits carry no Refs: or matching Signed-off-by; its PR titles are checked instead (build(deps) prefix).
     # Match the PR author, not github.actor: a maintainer pushing a fix to a Dependabot branch becomes the actor.
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    # Release PRs (dev -> main) are skipped: every commit was already checked on its way into dev.
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' && !(github.head_ref == 'dev' && github.base_ref == 'main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
