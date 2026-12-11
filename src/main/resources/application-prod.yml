@@ -1,0 +1,39 @@
+# ==================== PRODUCTION PROFILE ====================
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  # ---------- DataSource (prod) ----------
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:identity_service_db}}
+    username: ${DB_USER:${DB_USERNAME:}}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: IdentityHikariPool
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      validation-timeout: 5000
+
+  # ---------- Flyway (enabled in prod — schema managed by init-db.sql) ----------
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+# ---------- Logging (prod - minimal) ----------
+logging:
+  level:
+    root: WARN
+    com.nmin: INFO
+
+# ---------- API docs (disabled in prod) ----------
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

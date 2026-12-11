@@ -1,0 +1,83 @@
+services:
+  # 1. PostgreSQL Database
+  db:
+    image: postgres:16-alpine
+    container_name: identity-service-postgres
+    hostname: identity-service-postgres
+    init: true
+    tty: true
+    stdin_open: true
+    ports:
+      - "5432:5432"
+    volumes:
+      - identity-service-postgres-data:/var/lib/postgresql/data
+    networks:
+      - interview-network
+    restart: no
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. Web UI Database Manager
+  adminer:
+    image: adminer
+    container_name: identity-service-adminer
+    restart: no
+    ports:
+      - "8080:8080"
+    networks:
+      - interview-network
+    depends_on:
+      - db
+
+  # 3. Identity Service (opt-in via: docker compose --profile app up -d --build)
+  identity:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: identity-service
+    profiles: ["app"]
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8001}:8001"
+      - "${GRPC_PORT:-8101}:8101"
+    networks:
+      - interview-network
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./secrets/jwt_private.pem:/run/secrets/jwt_private.pem:ro
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt_private.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:-identity-2026-11}
+      SERVICE_CLIENT_INTERVIEW_SECRET_HASH: ${SERVICE_CLIENT_INTERVIEW_SECRET_HASH:-}
+      SERVICE_CLIENT_CV_SECRET_HASH: ${SERVICE_CLIENT_CV_SECRET_HASH:-}
+      SERVICE_CLIENT_AI_SECRET_HASH: ${SERVICE_CLIENT_AI_SECRET_HASH:-}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      ADMIN_BOOTSTRAP_PASSWORD_HASH: ${ADMIN_BOOTSTRAP_PASSWORD_HASH:-}
+      ADMIN_BOOTSTRAP_DISPLAY_NAME: ${ADMIN_BOOTSTRAP_DISPLAY_NAME:-Admin}
+      INTERVIEW_GRPC_TARGET: ${INTERVIEW_GRPC_TARGET:-interview:8102}
+      CV_GRPC_TARGET: ${CV_GRPC_TARGET:-cv:8104}
+
+volumes:
+  identity-service-postgres-data:
+    name: identity-service-postgres-data
+
+networks:
+  interview-network:
+    name: interview-network
+    driver: bridge

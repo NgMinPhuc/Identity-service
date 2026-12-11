@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Verify shared proto snapshot metadata & required files
+      - name: Verify shared proto snapshot
+        run: |
+          SOURCE_FILE="src/main/proto/shared/SOURCE"
+          test -f "$SOURCE_FILE"
+          # line 1 = commit SHA, optional line 2 = ref=vX.Y.Z (release tag)
+          SHA=$(head -n1 "$SOURCE_FILE" | tr -d '[:space:]')
+          echo "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          if [ "$(wc -l < "$SOURCE_FILE")" -gt 1 ]; then
+            sed -n '2p' "$SOURCE_FILE" | grep -Eq '^ref=v[0-9]+\.[0-9]+\.[0-9]+$'
+          fi
+          for f in common/common.proto identity/identity.proto interview/interview.proto cv/cv_service.proto; do
+            test -f "src/main/proto/shared/$f"
+          done
+      # Tests use H2; Docker on the runner covers any Testcontainers test.
+      - name: Verify (compile, proto, test, package)
+        run: ./mvnw -B -ntp verify
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  buf-breaking:
+    name: buf breaking
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: bufbuild/buf-setup-action@v1
+      # Only the shared contract (synced from Interview-proto) is served, so only it is guarded.
+      # Config is inline because the synced folder must stay byte-identical to Interview-proto.
+      - name: Check shared proto breaking changes against base branch
+        env:
+          BUF_CFG: '{"version":"v2","modules":[{"path":"src/main/proto/shared"}],"breaking":{"use":["FILE"]}}'
+        run: |
+          git fetch origin "${{ github.base_ref }}:${{ github.base_ref }}"
+          # Nothing to compare against when the base branch has no shared protos yet (e.g. first release to main).
+          if ! git ls-tree -r --name-only "${{ github.base_ref }}" -- src/main/proto/shared | grep -q '\.proto$'; then
+            echo "Base branch has no shared protos; skipping breaking check."; exit 0
+          fi
+          buf breaking . --config "$BUF_CFG" --against ".git#branch=${{ github.base_ref }}" --against-config "$BUF_CFG"
+
+  publish-image:
+    name: publish-image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/ngminphuc/identity-service:dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

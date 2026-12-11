@@ -1,0 +1,55 @@
+server:
+  port: ${PORT:8001}
+
+spring:
+  grpc:
+    server:
+      port: ${GRPC_PORT:8101}
+  application:
+    name: Identity-service
+  profiles:
+    active: dev
+  flyway:
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+jwt:
+  private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+  key-id: ${JWT_KEY_ID:}
+
+service-auth:
+  clients:
+    interview-service: ${SERVICE_CLIENT_INTERVIEW_SECRET_HASH:}
+    cv-service: ${SERVICE_CLIENT_CV_SECRET_HASH:}
+    ai-service: ${SERVICE_CLIENT_AI_SECRET_HASH:}
+
+# First-admin bootstrap (see README). Both empty = skipped; the hash must be BCrypt, never a raw password.
+admin-bootstrap:
+  email: ${ADMIN_BOOTSTRAP_EMAIL:}
+  password-hash: ${ADMIN_BOOTSTRAP_PASSWORD_HASH:}
+  display-name: ${ADMIN_BOOTSTRAP_DISPLAY_NAME:Admin}
+
+purge-clients:
+  interview-target: ${INTERVIEW_GRPC_ADDR:${INTERVIEW_GRPC_TARGET:localhost:8102}}
+  cv-target: ${CV_GRPC_ADDR:${CV_GRPC_TARGET:localhost:8104}}
+  deadline-seconds: ${PURGE_DEADLINE_SECONDS:5}
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+  health:
+    db:
+      enabled: true
+
