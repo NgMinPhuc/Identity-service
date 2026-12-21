@@ -13,8 +13,4 @@ public interface RoleRepository {
     Optional<Role> findById(UUID roleId);
 
     List<Role> findByNames(Collection<String> names);
-
-    List<Role> findAllActive(int page, int size);
-
-    long countActive();
 }

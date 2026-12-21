@@ -110,7 +110,6 @@ class BootstrapAdminUseCaseTest {
 
         verify(authRepository, never()).save(any());
         verify(authRepository, never()).updateAuthRole(any(), any());
-        verify(authRepository, never()).updatePasswordHash(any(), any());
         verifyNoInteractions(userRepository);
     }
 

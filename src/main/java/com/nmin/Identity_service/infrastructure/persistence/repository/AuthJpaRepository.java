@@ -19,18 +19,10 @@ public interface AuthJpaRepository extends JpaRepository<AuthEntity, UUID> {
     @Query("SELECT e FROM AuthEntity e WHERE e.email = :email AND e.deletedAt IS NULL")
     Optional<AuthEntity> findByEmail(@Param("email") String email);
 
-    @Query("SELECT e FROM AuthEntity e WHERE e.provider = :provider AND e.providerId = :providerId AND e.deletedAt IS NULL")
-    Optional<AuthEntity> findByProviderAndProviderId(@Param("provider") String provider,
-                                                     @Param("providerId") String providerId);
-
     // N2: lightweight update instead of full entity round-trip that would cascade-delete roles
     @Modifying
     @Query("UPDATE AuthEntity e SET e.lastLoginAt = :lastLoginAt WHERE e.authId = :authId")
     void updateLastLoginAt(@Param("authId") UUID authId, @Param("lastLoginAt") LocalDateTime lastLoginAt);
-
-    @Modifying
-    @Query("UPDATE AuthEntity a SET a.passwordHash = :passwordHash WHERE a.authId = :authId AND a.deletedAt IS NULL")
-    void updatePasswordHash(@Param("authId") UUID authId, @Param("passwordHash") String passwordHash);
 
     @Modifying
     @Query("UPDATE AuthEntity a SET a.deletedAt = :deletedAt WHERE a.authId = :authId AND a.deletedAt IS NULL")

@@ -10,10 +10,8 @@ public enum AuthErrorCode implements ErrorCode {
     AUTH_NOT_FOUND("Authentication record not found"),
     INVALID_TOKEN("The provided token is invalid"),
     TOKEN_EXPIRED("The provided token has expired"),
-    EMAIL_NOT_VERIFIED("Email address has not been verified"),
     RATE_LIMIT_EXCEEDED("Too many attempts. Please try again later."),
-    ACCOUNT_SUSPENDED("Account is suspended"),
-    SAME_AS_OLD_PASSWORD("New password cannot be the same as the old password");
+    ACCOUNT_SUSPENDED("Account is suspended");
 
     private final String message;
 

@@ -13,8 +13,6 @@ public interface AuthRepository {
 
     Optional<Auth> findByEmail(String email);
 
-    Optional<Auth> findByProviderAndProviderId(String provider, String providerId);
-
     Auth save(Auth auth);
 
     void delete(UUID authId);
@@ -24,8 +22,6 @@ public interface AuthRepository {
     void updateAuthRole(UUID authId, UUID roleId);
 
     void updateLastLoginAt(UUID authId, LocalDateTime lastLoginAt);
-
-    void updatePasswordHash(UUID authId, String newPasswordHash);
 
     List<String> findRoleNamesByAuthId(UUID authId);
 

@@ -6,7 +6,6 @@ import com.nmin.Identity_service.infrastructure.persistence.entity.RoleEntity;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -32,18 +31,6 @@ public class RoleRepositoryImpl implements RoleRepository {
             return List.of();
         }
         return jpaRepository.findByNamesIn(names).stream().map(RoleRepositoryImpl::toDomain).toList();
-    }
-
-    @Override
-    public List<Role> findAllActive(int page, int size) {
-        return jpaRepository.findAllActive(PageRequest.of(page, size)).stream()
-                .map(RoleRepositoryImpl::toDomain)
-                .toList();
-    }
-
-    @Override
-    public long countActive() {
-        return jpaRepository.countActive();
     }
 
     private static Role toDomain(RoleEntity e) {
