@@ -2,7 +2,6 @@ package com.nmin.Identity_service.application.auth.usecase;
 
 import com.nmin.Identity_service.application.auth.command.LoginCommand;
 import com.nmin.Identity_service.application.auth.result.LoginResult;
-import com.nmin.Identity_service.application.user.usecase.BasicUserProfileUseCase;
 import com.nmin.Identity_service.domain.auth.Auth;
 import com.nmin.Identity_service.domain.auth.exception.AccountSuspendedException;
 import com.nmin.Identity_service.domain.auth.exception.AuthErrorCode;
@@ -11,6 +10,8 @@ import com.nmin.Identity_service.domain.auth.exception.RateLimitExceededExceptio
 import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.exception.UserNotFoundException;
+import com.nmin.Identity_service.domain.user.repository.UserRepository;
 import com.nmin.Identity_service.application.auth.gateway.LoginRateLimiter;
 import com.nmin.Identity_service.application.auth.gateway.RefreshTokenGateway;
 import com.nmin.Identity_service.application.auth.gateway.TokenVersionGateway;
@@ -40,7 +41,7 @@ public class LoginUseCase {
     private static final String DUMMY_PASSWORD_HASH = "$2a$12$LiH3b6JM7ISeLdSVUrYa2e5WL8/JKEc7eD.oJDRGXIhqMfWet9bb.";
 
     AuthRepository authRepository;
-    BasicUserProfileUseCase basicUserProfileUseCase;
+    UserRepository userRepository;
     PasswordGateway passwordGateway;
     TokenGateway tokenGateway;
     RefreshTokenGateway refreshTokenGateway;
@@ -60,7 +61,8 @@ public class LoginUseCase {
         Auth auth = authenticate(command.email(), command.password());
 
         // 4. Load user and verify account is active
-        User user = basicUserProfileUseCase.execute(auth.getAuthId());
+        User user = userRepository.findByAuthId(auth.getAuthId())
+                .orElseThrow(UserNotFoundException::new);
 
         // 5. suspended/inactive users must not receive tokens; reported only after the password
         //    was proven correct, so the status of an account is not revealed to anyone else

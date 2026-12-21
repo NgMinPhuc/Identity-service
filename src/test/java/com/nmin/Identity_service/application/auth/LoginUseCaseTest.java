@@ -6,7 +6,6 @@ import com.nmin.Identity_service.application.auth.gateway.RefreshTokenGateway;
 import com.nmin.Identity_service.application.auth.gateway.TokenVersionGateway;
 import com.nmin.Identity_service.application.auth.result.LoginResult;
 import com.nmin.Identity_service.application.auth.usecase.LoginUseCase;
-import com.nmin.Identity_service.application.user.usecase.BasicUserProfileUseCase;
 import com.nmin.Identity_service.domain.auth.Auth;
 import com.nmin.Identity_service.domain.auth.exception.AccountSuspendedException;
 import com.nmin.Identity_service.domain.auth.exception.InvalidCredentialsException;
@@ -14,6 +13,7 @@ import com.nmin.Identity_service.domain.auth.exception.RateLimitExceededExceptio
 import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.repository.UserRepository;
 import com.nmin.Identity_service.infrastructure.security.BcryptPasswordService;
 import com.nmin.Identity_service.infrastructure.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +44,7 @@ class LoginUseCaseTest {
     AuthRepository authRepository;
 
     @Mock
-    BasicUserProfileUseCase basicUserProfileUseCase;
+    UserRepository userRepository;
 
     @Mock
     BcryptPasswordService bcryptPasswordService;
@@ -71,7 +71,7 @@ class LoginUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new LoginUseCase(
-                authRepository, basicUserProfileUseCase, bcryptPasswordService, jwtService,
+                authRepository, userRepository, bcryptPasswordService, jwtService,
                 refreshTokenGateway, tokenVersionGateway, loginRateLimiter);
 
         auth = Auth.create("user@example.com", "bcrypt_hash", "LOCAL", List.of());
@@ -87,7 +87,7 @@ class LoginUseCaseTest {
         when(loginRateLimiter.tryAcquire(anyString())).thenReturn(true);
         when(authRepository.findByEmail("user@example.com")).thenReturn(Optional.of(auth));
         when(bcryptPasswordService.matches("correctPass", "bcrypt_hash")).thenReturn(true);
-        when(basicUserProfileUseCase.execute(authId)).thenReturn(user);
+        when(userRepository.findByAuthId(authId)).thenReturn(Optional.of(user));
         doNothing().when(authRepository).updateLastLoginAt(eq(authId), any());
         when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("USER"));
         when(authRepository.findPermissionNamesByAuthId(authId)).thenReturn(List.of());
@@ -120,7 +120,7 @@ class LoginUseCaseTest {
 
         verify(jwtService, never()).generateAccessToken(any(), any(), any(), any(), any(), any(long.class));
         // wrong password must not reveal whether the account is suspended
-        verify(basicUserProfileUseCase, never()).execute(any());
+        verify(userRepository, never()).findByAuthId(any());
     }
 
     @Test
@@ -193,7 +193,7 @@ class LoginUseCaseTest {
         when(loginRateLimiter.tryAcquire(anyString())).thenReturn(true);
         when(authRepository.findByEmail("user@example.com")).thenReturn(Optional.of(auth));
         when(bcryptPasswordService.matches("correctPass", "bcrypt_hash")).thenReturn(true);
-        when(basicUserProfileUseCase.execute(authId)).thenReturn(inactiveUser);
+        when(userRepository.findByAuthId(authId)).thenReturn(Optional.of(inactiveUser));
 
         assertThatThrownBy(() -> useCase.execute(command))
                 .isInstanceOf(AccountSuspendedException.class);

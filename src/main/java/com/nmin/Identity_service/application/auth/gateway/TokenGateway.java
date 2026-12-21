@@ -16,7 +16,6 @@ public interface TokenGateway {
     String generateAccessToken(Auth auth, UUID userId, String username, List<String> roles, List<String> permissions, long tokenVersion);
     String generateServiceToken(String clientId);
     Map<String, Object> validateAndExtractClaims(String token);
-    Map<String, Object> parseClaimsIgnoreExpiry(String token);
 
     /** Public JWK set (RFC 7517) that verifies tokens signed by {@link #generateAccessToken}. */
     String publicJwksJson();

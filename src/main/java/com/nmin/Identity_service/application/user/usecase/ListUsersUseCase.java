@@ -4,6 +4,8 @@ import com.nmin.Identity_service.application.user.command.ListUsersCommand;
 import com.nmin.Identity_service.application.user.result.ListUsersResult;
 import com.nmin.Identity_service.application.user.result.UserSummary;
 import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.exception.UserDomainException;
+import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
 import com.nmin.Identity_service.domain.user.repository.UserRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +22,18 @@ import java.util.List;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ListUsersUseCase {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public ListUsersResult execute(ListUsersCommand command) {
-        PageRules.validate(command.page(), command.size());
+        if (command.page() < 0) {
+            throw new UserDomainException(UserErrorCode.INVALID_PAGE_NUMBER, "page=" + command.page());
+        }
+        if (command.size() <= 0 || command.size() > MAX_PAGE_SIZE) {
+            throw new UserDomainException(UserErrorCode.INVALID_PAGE_SIZE, "size=" + command.size());
+        }
 
         List<User> users = command.roleFilter() == null
                 ? userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search())

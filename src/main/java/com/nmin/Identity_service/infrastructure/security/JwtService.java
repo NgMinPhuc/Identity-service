@@ -101,11 +101,6 @@ public class JwtService implements TokenGateway {
     }
 
     @Override
-    public Map<String, Object> parseClaimsIgnoreExpiry(String token) {
-        return verifiedClaims(token).toJSONObject();
-    }
-
-    @Override
     public String publicJwksJson() {
         return jwksJson;
     }
