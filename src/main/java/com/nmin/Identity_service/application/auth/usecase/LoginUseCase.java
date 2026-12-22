@@ -51,14 +51,15 @@ public class LoginUseCase {
     @Transactional
     public LoginResult execute(LoginCommand command) {
 
-        // 1. Validate input
+        // 1. Validate input & normalise email
         validateInput(command);
+        String email = command.email().trim().toLowerCase(Locale.ROOT);
 
         // 2. rate limit before credential check to prevent brute-force
-        enforceRateLimit(command.email());
+        enforceRateLimit(email);
 
         // 3. Authenticate
-        Auth auth = authenticate(command.email(), command.password());
+        Auth auth = authenticate(email, command.password());
 
         // 4. Load user and verify account is active
         User user = userRepository.findByAuthId(auth.getAuthId())
@@ -90,8 +91,8 @@ public class LoginUseCase {
     }
 
     private void enforceRateLimit(String email) {
-        // normalised so "A@x.com", " a@x.com " and "a@x.com" share one counter
-        String key = RATE_LIMIT_KEY_PREFIX + email.trim().toLowerCase(Locale.ROOT);
+        // email is already normalised so "A@x.com", " a@x.com " and "a@x.com" share one counter
+        String key = RATE_LIMIT_KEY_PREFIX + email;
         if (!loginRateLimiter.tryAcquire(key)) {
             log.warn("Login rate limit exceeded");
             throw new RateLimitExceededException();

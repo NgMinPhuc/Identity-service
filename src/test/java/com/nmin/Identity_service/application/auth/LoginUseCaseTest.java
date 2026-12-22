@@ -201,4 +201,26 @@ class LoginUseCaseTest {
         verify(jwtService, never()).generateAccessToken(any(), any(), any(), any(), any(), any(long.class));
         verify(refreshTokenGateway, never()).issue(any());
     }
+
+    @Test
+    void execute_withUppercaseEmail_normalisesEmailBeforeLookup() {
+        LoginCommand command = new LoginCommand("  USER@EXAMPLE.COM ", "correctPass");
+
+        when(loginRateLimiter.tryAcquire("rate:login:user@example.com")).thenReturn(true);
+        when(authRepository.findByEmail("user@example.com")).thenReturn(Optional.of(auth));
+        when(bcryptPasswordService.matches("correctPass", "bcrypt_hash")).thenReturn(true);
+        when(userRepository.findByAuthId(authId)).thenReturn(Optional.of(user));
+        doNothing().when(authRepository).updateLastLoginAt(eq(authId), any());
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("USER"));
+        when(authRepository.findPermissionNamesByAuthId(authId)).thenReturn(List.of());
+        when(tokenVersionGateway.current(user.getUserId())).thenReturn(0L);
+        when(jwtService.generateAccessToken(any(), any(), anyString(), any(), any(), any(long.class)))
+                .thenReturn("access-token");
+        when(refreshTokenGateway.issue(user.getUserId())).thenReturn("refresh-token");
+
+        LoginResult result = useCase.execute(command);
+
+        verify(authRepository).findByEmail("user@example.com");
+        assertThat(result.accessToken()).isEqualTo("access-token");
+    }
 }

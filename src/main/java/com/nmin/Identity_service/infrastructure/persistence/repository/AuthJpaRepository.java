@@ -16,7 +16,7 @@ import java.util.UUID;
 public interface AuthJpaRepository extends JpaRepository<AuthEntity, UUID> {
 
     // H7: filter out soft-deleted records so their email can be reused after account deletion
-    @Query("SELECT e FROM AuthEntity e WHERE e.email = :email AND e.deletedAt IS NULL")
+    @Query("SELECT e FROM AuthEntity e WHERE LOWER(e.email) = LOWER(:email) AND e.deletedAt IS NULL")
     Optional<AuthEntity> findByEmail(@Param("email") String email);
 
     // N2: lightweight update instead of full entity round-trip that would cascade-delete roles
