@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -45,12 +46,13 @@ public class BootstrapAdminUseCase {
 
     @Transactional
     public BootstrapAdminResult execute(BootstrapAdminCommand command) {
-        if (command.email() == null || !EMAIL_PATTERN.matcher(command.email()).matches()) {
+        String email = command.email() == null ? null : command.email().trim().toLowerCase(Locale.ROOT);
+        if (email == null || !EMAIL_PATTERN.matcher(email).matches()) {
             throw new IdentityException(AuthErrorCode.VALIDATION_FAILED, "Admin bootstrap email is invalid");
         }
-        String maskedEmail = maskEmail(command.email());
+        String maskedEmail = maskEmail(email);
 
-        Optional<Auth> existing = authRepository.findByEmail(command.email());
+        Optional<Auth> existing = authRepository.findByEmail(email);
         if (existing.isPresent()) {
             return handleExisting(existing.get(), maskedEmail);
         }
@@ -59,11 +61,11 @@ public class BootstrapAdminUseCase {
                 .findFirst()
                 .orElseThrow(RoleNotFoundException::new);
         Auth auth = authRepository.save(
-                Auth.create(command.email(), command.passwordHash(), LOCAL_PROVIDER, List.of(adminRole.roleId())));
+                Auth.create(email, command.passwordHash(), LOCAL_PROVIDER, List.of(adminRole.roleId())));
         userRepository.save(User.create(
                 auth.getAuthId(),
-                command.email(),
-                usernameGenerator.generateFromEmail(command.email()),
+                email,
+                usernameGenerator.generateFromEmail(email),
                 command.displayName()));
         log.info("Bootstrap admin created: email={}", maskedEmail);
         return BootstrapAdminResult.CREATED;

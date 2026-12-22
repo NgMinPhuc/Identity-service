@@ -516,11 +516,43 @@ class SharedIdentityGrpcIntegrationTest {
             assertThat(codeOf(() -> limited.login(request))).as("call %d", i + 1).isEqualTo(Status.Code.UNAUTHENTICATED);
         }
         assertThat(codeOf(() -> limited.login(request))).isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
+        assertThat(codeOf(() -> limited.register(RegisterRequest.newBuilder()
+                .setEmail(uniqueEmail()).setPassword("AnyPassword1!").setDisplayName("Test").build())))
+                .as("Register and Login share one bucket per IP").isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
         assertThat(codeOf(() -> limited.refresh(RefreshRequest.newBuilder().setRefreshToken("x").build())))
-                .as("Register/Login/Refresh share one bucket per IP").isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
+                .as("Refresh uses its own 60/min bucket per IP").isEqualTo(Status.Code.UNAUTHENTICATED);
 
         // another IP is unaffected
         LoginRequest otherRequest = LoginRequest.newBuilder().setEmail(uniqueEmail()).setPassword("AnyPassword1!").build();
         assertThat(codeOf(() -> stubWithIp().login(otherRequest))).as("other IP").isEqualTo(Status.Code.UNAUTHENTICATED);
+    }
+
+    @Test
+    void email_isCaseInsensitive_acrossRegisterAndLogin() {
+        String lowerEmail = uniqueEmail().toLowerCase(java.util.Locale.ROOT);
+        String upperEmail = lowerEmail.toUpperCase(java.util.Locale.ROOT);
+
+        var stub = stubWithIp();
+        RegisterResponse reg = stub.register(RegisterRequest.newBuilder()
+                .setEmail(lowerEmail)
+                .setPassword("StrongPass1!")
+                .setDisplayName("Case User")
+                .build());
+        assertThat(reg.getUser().getEmail()).isEqualTo(lowerEmail);
+
+        // Logging in with uppercase email succeeds
+        LoginResponse login = stub.login(LoginRequest.newBuilder()
+                .setEmail(upperEmail)
+                .setPassword("StrongPass1!")
+                .build());
+        assertThat(login.getUser().getEmail()).isEqualTo(lowerEmail);
+
+        // Registering again with uppercase email is rejected as duplicate
+        assertThat(codeOf(() -> stub.register(RegisterRequest.newBuilder()
+                .setEmail(upperEmail)
+                .setPassword("StrongPass1!")
+                .setDisplayName("Case User 2")
+                .build())))
+                .isEqualTo(Status.Code.ALREADY_EXISTS);
     }
 }
