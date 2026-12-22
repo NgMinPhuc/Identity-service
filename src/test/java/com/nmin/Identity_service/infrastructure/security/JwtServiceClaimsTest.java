@@ -123,7 +123,7 @@ class JwtServiceClaimsTest {
     }
 
     @Test
-    void expiredToken_isReportedAsExpiredButStillParsableWhenIgnoringExpiry() throws Exception {
+    void expiredToken_isReportedAsExpired() throws Exception {
         SignedJWT jwt = new SignedJWT(
                 new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KID).build(),
                 claims(new Date(System.currentTimeMillis() - 1_000)));
@@ -131,7 +131,6 @@ class JwtServiceClaimsTest {
         String expired = jwt.serialize();
 
         assertThatThrownBy(() -> jwtService.validateAndExtractClaims(expired)).isInstanceOf(TokenExpiredException.class);
-        assertThat(jwtService.parseClaimsIgnoreExpiry(expired).get("userId")).isEqualTo(userId.toString());
     }
 
     @Test

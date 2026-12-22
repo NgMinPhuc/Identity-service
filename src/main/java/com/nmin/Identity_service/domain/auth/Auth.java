@@ -1,6 +1,5 @@
 package com.nmin.Identity_service.domain.auth;
 
-import com.nmin.Identity_service.domain.auth.exception.SamePasswordException;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.FieldDefaults;
@@ -46,14 +45,6 @@ public class Auth {
         auth.emailVerified = false;
         auth.roleIds = new ArrayList<>(roleIds);
         return auth;
-    }
-
-    public void changePassword(String newPasswordHash) {
-        if (this.passwordHash.equals(newPasswordHash)) {
-            throw new SamePasswordException(this.authId.toString());
-        }
-        this.passwordHash = newPasswordHash;
-        this.updatedAt = LocalDateTime.now();
     }
 
     public boolean isDeleted() {

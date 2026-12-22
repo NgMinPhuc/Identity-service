@@ -33,11 +33,6 @@ public class AuthRepositoryImpl implements AuthRepository {
         return jpaRepository.findByEmail(email).map(mapper::toDomain);
     }
 
-    @Override
-    public Optional<Auth> findByProviderAndProviderId(String provider, String providerId) {
-        return jpaRepository.findByProviderAndProviderId(provider, providerId).map(mapper::toDomain);
-    }
-
     // NOTE: safe for new entities only (auth.getAuthId() == null).
     // For updates, use dedicated methods (updateLastLoginAt) to avoid
     // orphanRemoval on the authRoles collection deleting existing role assignments.
@@ -65,12 +60,6 @@ public class AuthRepositoryImpl implements AuthRepository {
     @Transactional
     public void updateLastLoginAt(UUID authId, LocalDateTime lastLoginAt) {
         jpaRepository.updateLastLoginAt(authId, lastLoginAt);
-    }
-
-    @Override
-    @Transactional
-    public void updatePasswordHash(UUID authId, String newPasswordHash) {
-        jpaRepository.updatePasswordHash(authId, newPasswordHash);
     }
 
     /**
