@@ -75,27 +75,56 @@ jobs:
           fi
           buf breaking . --config "$BUF_CFG" --against ".git#branch=${{ github.base_ref }}" --against-config "$BUF_CFG"
 
-  publish-image:
-    name: publish-image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    needs: build
+  docker-build:
+    name: Build image
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Runs beside the tests; pull requests only build, dev also pushes :build.
+      - name: Build image
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+          tags: ghcr.io/ngminphuc/identity-service:build
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  promote:
+    name: Tag image as dev
+    needs: [build, docker-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/ngminphuc/identity-service:dev
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # Only a commit whose checks passed gets the :dev tag that servers pull.
+      - name: Point :dev at the tested image
+        env:
+          IMAGE: ghcr.io/ngminphuc/identity-service
+          DIGEST: ${{ needs.docker-build.outputs.digest }}
+        run: docker buildx imagetools create -t "$IMAGE:dev" "$IMAGE@$DIGEST"
