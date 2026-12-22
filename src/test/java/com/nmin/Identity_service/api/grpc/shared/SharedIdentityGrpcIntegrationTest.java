@@ -337,7 +337,9 @@ class SharedIdentityGrpcIntegrationTest {
                 .setRefreshToken(login.getTokens().getAccessToken()).build())))
                 .as("an access token is not a refresh token").isEqualTo(Status.Code.UNAUTHENTICATED);
 
-        publicStub.refresh(RefreshRequest.newBuilder().setRefreshToken(refreshToken).build());
+        String rotated = publicStub.refresh(RefreshRequest.newBuilder().setRefreshToken(refreshToken).build())
+                .getTokens().getRefreshToken();
+        publicStub.refresh(RefreshRequest.newBuilder().setRefreshToken(rotated).build());
         assertThat(codeOf(() -> publicStub.refresh(RefreshRequest.newBuilder().setRefreshToken(refreshToken).build())))
                 .as("a rotated refresh token cannot be reused").isEqualTo(Status.Code.UNAUTHENTICATED);
     }
