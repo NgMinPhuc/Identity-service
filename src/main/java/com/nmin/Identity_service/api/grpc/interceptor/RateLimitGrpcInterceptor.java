@@ -25,11 +25,14 @@ import java.util.Set;
 public class RateLimitGrpcInterceptor implements ServerInterceptor {
 
     private static final long MAX_REQUESTS_PER_MINUTE = 10;
+    private static final long REFRESH_MAX_REQUESTS_PER_MINUTE = 60;
 
-    private static final Set<String> RATE_LIMITED_METHODS = Set.of(
+    private static final Set<String> AUTH_RATE_LIMITED_METHODS = Set.of(
             IdentityServiceGrpc.getRegisterMethod().getFullMethodName(),
-            IdentityServiceGrpc.getLoginMethod().getFullMethodName(),
-            IdentityServiceGrpc.getRefreshMethod().getFullMethodName());
+            IdentityServiceGrpc.getLoginMethod().getFullMethodName());
+
+    private static final String REFRESH_METHOD =
+            IdentityServiceGrpc.getRefreshMethod().getFullMethodName();
 
     private final BucketRegistry bucketRegistry;
     
@@ -46,12 +49,23 @@ public class RateLimitGrpcInterceptor implements ServerInterceptor {
         String methodName = call.getMethodDescriptor().getFullMethodName();
         
         // Only the unauthenticated credential endpoints of identity.IdentityService are rate limited
-        if (RATE_LIMITED_METHODS.contains(methodName)) {
+        if (AUTH_RATE_LIMITED_METHODS.contains(methodName)) {
             String clientIp = resolveClientIp(headers);
-            // Allow 10 requests per minute per IP for sensitive endpoints
+            // Allow 10 requests per minute per IP for login/register
             String bucketKey = "rate_limit:" + clientIp;
 
             if (!bucketRegistry.tryConsume(bucketKey, MAX_REQUESTS_PER_MINUTE, Duration.ofMinutes(1))) {
+                log.warn("Rate limit exceeded for IP: {}, method: {}", clientIp, methodName);
+                GrpcErrors.close(call, GrpcErrors.of(Status.Code.RESOURCE_EXHAUSTED,
+                        GrpcErrors.REASON_RATE_LIMIT_EXCEEDED, "Too many requests, please try again later."));
+                return new ServerCall.Listener<ReqT>() {};
+            }
+        } else if (REFRESH_METHOD.equals(methodName)) {
+            String clientIp = resolveClientIp(headers);
+            // Allow 60 requests per minute per IP for token refresh (e.g. page reloads)
+            String bucketKey = "rate_limit:refresh:" + clientIp;
+
+            if (!bucketRegistry.tryConsume(bucketKey, REFRESH_MAX_REQUESTS_PER_MINUTE, Duration.ofMinutes(1))) {
                 log.warn("Rate limit exceeded for IP: {}, method: {}", clientIp, methodName);
                 GrpcErrors.close(call, GrpcErrors.of(Status.Code.RESOURCE_EXHAUSTED,
                         GrpcErrors.REASON_RATE_LIMIT_EXCEEDED, "Too many requests, please try again later."));

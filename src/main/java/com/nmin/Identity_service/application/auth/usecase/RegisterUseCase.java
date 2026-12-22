@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -42,11 +43,12 @@ public class RegisterUseCase {
     @Transactional
     public RegisterResult execute(RegisterCommand command) {
 
-        // 1. Validation
+        // 1. Validation & email normalisation
         validateInput(command);
+        String email = command.email().trim().toLowerCase(Locale.ROOT);
 
         // 2. optimistic duplicate check before hashing; the DB unique index is the hard guard
-        authRepository.findByEmail(command.email()).ifPresent(existing -> {
+        authRepository.findByEmail(email).ifPresent(existing -> {
             throw new EmailAlreadyExistsException();
         });
 
@@ -56,16 +58,16 @@ public class RegisterUseCase {
 
         // 4. use factory method to enforce domain invariants at construction
         Auth auth = Auth.create(
-            command.email(), 
-            passwordHash, 
-            "LOCAL", 
+            email,
+            passwordHash,
+            "LOCAL",
             List.of(USER_ROLE_ID));
         Auth savedAuth = authRepository.save(auth);
 
         // 5. Create User and save
         User user = User.create(
                 savedAuth.getAuthId(),
-                command.email(),
+                email,
                 command.username(),
                 command.fullName()
         );
@@ -93,7 +95,7 @@ public class RegisterUseCase {
         }
         
         PasswordPolicy.requireStrong(command.password());
-        if (!EMAIL_PATTERN.matcher(command.email()).matches()) {
+        if (!EMAIL_PATTERN.matcher(command.email().trim()).matches()) {
             throw new IdentityException(AuthErrorCode.VALIDATION_FAILED, "Email format is invalid");
         }
         if (isBlank(command.username())) {

@@ -21,6 +21,11 @@ public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEnt
     @Query("SELECT t FROM RefreshTokenEntity t WHERE t.tokenHash = :hash")
     Optional<RefreshTokenEntity> findByTokenHashForUpdate(@Param("hash") String hash);
 
+    /** Row lock for the direct successor during grace-window rotation (always acquired after the presented token). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM RefreshTokenEntity t WHERE t.id = :id")
+    Optional<RefreshTokenEntity> findByIdForUpdate(@Param("id") UUID id);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE RefreshTokenEntity t SET t.revokedAt = :now, t.updatedAt = :now "
             + "WHERE t.familyId = :familyId AND t.revokedAt IS NULL")

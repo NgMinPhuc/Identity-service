@@ -147,4 +147,25 @@ class RegisterUseCaseTest {
 
         verify(authRepository, never()).save(any());
     }
+
+    @Test
+    void execute_withUppercaseAndPaddedEmail_normalisesEmailBeforeLookupAndSave() {
+        RegisterCommand command = new RegisterCommand(
+                "  Alice@Example.COM ", "SecurePass1!", "alice_99", "Alice Smith");
+
+        UUID savedAuthId = UUID.randomUUID();
+        Auth savedAuth = Auth.create("alice@example.com", "hashed_pw", "LOCAL", List.of());
+        savedAuth.setAuthId(savedAuthId);
+        User savedUser = User.create(savedAuthId, "alice@example.com", "alice_99", "Alice Smith");
+
+        when(authRepository.findByEmail("alice@example.com")).thenReturn(Optional.empty());
+        when(bcryptPasswordService.hash("SecurePass1!")).thenReturn("hashed_pw");
+        when(authRepository.save(any(Auth.class))).thenReturn(savedAuth);
+        when(userRepository.save(any(User.class))).thenReturn(savedUser);
+
+        RegisterResult result = useCase.execute(command);
+
+        verify(authRepository).findByEmail("alice@example.com");
+        assertThat(result.email()).isEqualTo("alice@example.com");
+    }
 }

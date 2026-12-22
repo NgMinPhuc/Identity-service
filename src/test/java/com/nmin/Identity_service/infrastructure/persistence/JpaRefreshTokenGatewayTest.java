@@ -8,15 +8,23 @@ import com.nmin.Identity_service.domain.auth.exception.TokenExpiredException;
 import com.nmin.Identity_service.domain.user.exception.UserNotFoundException;
 import com.nmin.Identity_service.infrastructure.persistence.entity.UserEntity;
 import com.nmin.Identity_service.infrastructure.persistence.repository.UserJpaRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.grpc.test.autoconfigure.AutoConfigureTestGrpcTransport;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +33,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,7 +56,55 @@ class JpaRefreshTokenGatewayTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    MutableClock clock;
+
     private final UUID userId = UUID.randomUUID();
+
+    @BeforeEach
+    void resetClock() {
+        clock.reset(Instant.now());
+    }
+
+    @TestConfiguration
+    static class ClockTestConfig {
+        @Bean
+        @Primary
+        MutableClock testClock() {
+            return new MutableClock(Instant.now());
+        }
+    }
+
+    static class MutableClock extends Clock {
+        private final AtomicReference<Instant> current;
+
+        MutableClock(Instant initial) {
+            this.current = new AtomicReference<>(initial);
+        }
+
+        void reset(Instant instant) {
+            current.set(instant);
+        }
+
+        void advance(Duration duration) {
+            current.updateAndGet(t -> t.plus(duration));
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return current.get();
+        }
+    }
 
     private int activeTokens(UUID user) {
         return jdbc.queryForObject(
@@ -99,11 +156,87 @@ class JpaRefreshTokenGatewayTest {
         String deviceA = refreshTokenGateway.issue(userId);
         String deviceB = refreshTokenGateway.issue(userId);
         refreshTokenGateway.rotate(deviceA);
+        clock.advance(Duration.ofSeconds(11));
 
         assertThatThrownBy(() -> refreshTokenGateway.rotate(deviceA)).isInstanceOf(InvalidTokenException.class);
 
         assertThat(activeTokens(userId)).isEqualTo(1);
         assertThat(refreshTokenGateway.rotate(deviceB).userId()).isEqualTo(userId);
+    }
+
+    @Test
+    void reuseWithinGraceWindow_succeedsAndLostSuccessorNoLongerWorks() {
+        String first = refreshTokenGateway.issue(userId);
+        String lostSuccessor = refreshTokenGateway.rotate(first).newToken();
+
+        clock.advance(Duration.ofSeconds(5));
+        RotatedRefreshToken recovered = refreshTokenGateway.rotate(first);
+
+        assertThat(recovered.userId()).isEqualTo(userId);
+        assertThat(recovered.newToken()).isNotEqualTo(first).isNotEqualTo(lostSuccessor);
+        assertThat(activeTokens(userId)).isEqualTo(1);
+        // the recovered token works normally
+        String next = refreshTokenGateway.rotate(recovered.newToken()).newToken();
+        assertThat(next).isNotEqualTo(recovered.newToken());
+        // presenting the lost successor fails and revokes the family
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(lostSuccessor)).isInstanceOf(InvalidTokenException.class);
+        assertThat(activeTokens(userId)).isZero();
+    }
+
+    @Test
+    void reuseWithinGraceWindow_twoLostResponsesInARowStillWork_andWindowDoesNotExtend() {
+        String first = refreshTokenGateway.issue(userId);
+        String lost1 = refreshTokenGateway.rotate(first).newToken();
+
+        clock.advance(Duration.ofSeconds(4));
+        String lost2 = refreshTokenGateway.rotate(first).newToken();
+        assertThat(activeTokens(userId)).isEqualTo(1);
+
+        clock.advance(Duration.ofSeconds(4)); // 8s since original rotation
+        String recovered = refreshTokenGateway.rotate(first).newToken();
+        assertThat(recovered).isNotEqualTo(lost1).isNotEqualTo(lost2);
+        assertThat(activeTokens(userId)).isEqualTo(1);
+
+        // 3s more = 11s since original rotation; window must NOT have extended
+        clock.advance(Duration.ofSeconds(3));
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(first)).isInstanceOf(InvalidTokenException.class);
+        assertThat(activeTokens(userId)).isZero();
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(recovered)).isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    void reuseAfterGraceWindow_revokesTheWholeFamily() {
+        String first = refreshTokenGateway.issue(userId);
+        String second = refreshTokenGateway.rotate(first).newToken();
+
+        clock.advance(Duration.ofSeconds(11));
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(first)).isInstanceOf(InvalidTokenException.class);
+
+        assertThat(activeTokens(userId)).isZero();
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(second)).isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    void reuseWithinGraceWindow_afterSuccessorWasUsed_revokesTheWholeFamily() {
+        String first = refreshTokenGateway.issue(userId);
+        String second = refreshTokenGateway.rotate(first).newToken();
+        String third = refreshTokenGateway.rotate(second).newToken();
+
+        clock.advance(Duration.ofSeconds(2));
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(first)).isInstanceOf(InvalidTokenException.class);
+
+        assertThat(activeTokens(userId)).isZero();
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(third)).isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    void reuseAfterLogout_withinGraceWindow_fails() {
+        String raw = refreshTokenGateway.issue(userId);
+        refreshTokenGateway.revoke(raw, userId);
+
+        clock.advance(Duration.ofSeconds(2));
+        assertThatThrownBy(() -> refreshTokenGateway.rotate(raw)).isInstanceOf(InvalidTokenException.class);
+        assertThat(activeTokens(userId)).isZero();
     }
 
     @Test
@@ -179,12 +312,12 @@ class JpaRefreshTokenGatewayTest {
                     successes++;
                 }
             }
-            assertThat(successes).isEqualTo(1);
+            assertThat(successes).isEqualTo(threads);
         } finally {
             pool.shutdownNow();
         }
-        // the losers looked like reuse, so the family ends up fully revoked
-        assertThat(activeTokens(userId)).isZero();
+        // all concurrent rotations within the grace window serialize and leave exactly one active token
+        assertThat(activeTokens(userId)).isEqualTo(1);
     }
 
     @Test

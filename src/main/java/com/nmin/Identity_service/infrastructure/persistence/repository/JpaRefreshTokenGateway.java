@@ -24,7 +24,8 @@ import java.util.UUID;
 
 /**
  * Refresh tokens in Postgres. Invariants: only SHA-256 hashes are stored; at most one non-revoked token per
- * family; a revoked token that is presented again revokes its whole family (theft detection).
+ * family; a revoked token that is presented again revokes its whole family (theft detection), except within a
+ * short grace window after rotation when its direct successor has not yet been used.
  */
 @Slf4j
 @Repository
@@ -33,6 +34,7 @@ import java.util.UUID;
 public class JpaRefreshTokenGateway implements RefreshTokenGateway {
 
     static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
+    static final Duration ROTATION_GRACE_WINDOW = Duration.ofSeconds(10);
     private static final int TOKEN_BYTES = 32; // 256 bits
     private static final int MAX_TOKEN_LENGTH = 128; // raw tokens are 43 chars; reject junk before hashing
 
@@ -55,6 +57,10 @@ public class JpaRefreshTokenGateway implements RefreshTokenGateway {
         RefreshTokenEntity current = find(rawToken);
 
         if (current.getRevokedAt() != null) {
+            RotatedRefreshToken graceRotated = tryRotateWithinGraceWindow(current, now);
+            if (graceRotated != null) {
+                return graceRotated;
+            }
             int revoked = repository.revokeFamily(current.getFamilyId(), now);
             log.warn("Refresh token reuse detected for userId {}; revoked {} active token(s) of the family",
                     current.getUserId(), revoked);
@@ -69,6 +75,28 @@ public class JpaRefreshTokenGateway implements RefreshTokenGateway {
         current.setReplacedBy(next.id);
         current.setUpdatedAt(now);
         repository.saveAndFlush(current);
+        return new RotatedRefreshToken(current.getUserId(), next.rawToken);
+    }
+
+    private RotatedRefreshToken tryRotateWithinGraceWindow(RefreshTokenEntity current, Instant now) {
+        if (current.getReplacedBy() == null
+                || !current.getExpiresAt().isAfter(now)
+                || now.isAfter(current.getRevokedAt().plus(ROTATION_GRACE_WINDOW))) {
+            return null;
+        }
+        RefreshTokenEntity successor = repository.findByIdForUpdate(current.getReplacedBy()).orElse(null);
+        if (successor == null || successor.getRevokedAt() != null || !successor.getExpiresAt().isAfter(now)) {
+            return null;
+        }
+
+        Inserted next = insert(current.getUserId(), current.getFamilyId());
+        successor.setRevokedAt(now);
+        successor.setUpdatedAt(now);
+        current.setReplacedBy(next.id);
+        current.setUpdatedAt(now);
+        repository.save(successor);
+        repository.saveAndFlush(current);
+        log.info("Refresh token rotated within grace window for userId {}", current.getUserId());
         return new RotatedRefreshToken(current.getUserId(), next.rawToken);
     }
 
