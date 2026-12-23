@@ -28,6 +28,9 @@ public class ListUsersUseCase {
 
     @Transactional(readOnly = true)
     public ListUsersResult execute(ListUsersCommand command) {
+        if (command.offset() != null && command.offset() < 0) {
+            throw new UserDomainException(UserErrorCode.INVALID_PAGE_NUMBER, "offset=" + command.offset());
+        }
         if (command.page() < 0) {
             throw new UserDomainException(UserErrorCode.INVALID_PAGE_NUMBER, "page=" + command.page());
         }
@@ -35,10 +38,16 @@ public class ListUsersUseCase {
             throw new UserDomainException(UserErrorCode.INVALID_PAGE_SIZE, "size=" + command.size());
         }
 
-        List<User> users = command.roleFilter() == null
-                ? userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search())
-                : userRepository.findAllUsers(
-                        command.page(), command.size(), command.statusFilter(), command.roleFilter(), command.search());
+        List<User> users;
+        if (command.offset() != null) {
+            users = userRepository.findAllUsersByOffset(
+                    command.offset(), command.size(), command.statusFilter(), command.roleFilter(), command.search());
+        } else {
+            users = command.roleFilter() == null
+                    ? userRepository.findAllUsers(command.page(), command.size(), command.statusFilter(), command.search())
+                    : userRepository.findAllUsers(
+                            command.page(), command.size(), command.statusFilter(), command.roleFilter(), command.search());
+        }
         long total = command.roleFilter() == null
                 ? userRepository.countUsers(command.statusFilter(), command.search())
                 : userRepository.countUsers(command.statusFilter(), command.roleFilter(), command.search());
@@ -55,8 +64,8 @@ public class ListUsersUseCase {
                 ))
                 .toList();
 
-        log.info("ListUsers page={} size={} statusFilter={} search={} returned={} total={}",
-                command.page(), command.size(), command.statusFilter(), command.search(), summaries.size(), total);
+        log.info("ListUsers page={} size={} statusFilter={} hasSearch={} returned={} total={}",
+                command.page(), command.size(), command.statusFilter(), command.search() != null, summaries.size(), total);
         return new ListUsersResult(summaries, total);
     }
 }

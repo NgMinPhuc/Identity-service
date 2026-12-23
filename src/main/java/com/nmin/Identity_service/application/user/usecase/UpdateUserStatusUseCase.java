@@ -6,6 +6,7 @@ import com.nmin.Identity_service.application.user.command.UpdateUserStatusComman
 import com.nmin.Identity_service.application.user.result.UpdateUserStatusResult;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.exception.UserDomainException;
 import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
 import com.nmin.Identity_service.domain.user.exception.UserNotFoundException;
 import com.nmin.Identity_service.domain.user.repository.UserRepository;
@@ -34,8 +35,23 @@ public class UpdateUserStatusUseCase {
     public UpdateUserStatusResult execute(UpdateUserStatusCommand command) {
         validateInput(command);
 
+        if (isRestricted(command.status())
+                && command.caller() != null
+                && command.userId().equals(command.caller().userId())) {
+            log.warn("Rejected self status restriction by userId: {}", command.userId());
+            throw new UserDomainException(UserErrorCode.CANNOT_DISABLE_OWN_ACCOUNT);
+        }
+
         User user = userRepository.findById(command.userId())
                 .orElseThrow(UserNotFoundException::new);
+
+        if (isRestricted(command.status())
+                && "ADMIN".equals(user.getRole())
+                && user.isActive()
+                && userRepository.countActiveAdminsForUpdate() <= 1) {
+            log.warn("Rejected restricting last active admin userId: {}", command.userId());
+            throw new UserDomainException(UserErrorCode.LAST_ACTIVE_ADMIN);
+        }
 
         String previousStatus = user.getStatus();
         user.setStatus(command.status());

@@ -212,6 +212,15 @@ class UpdateProfileUseCaseTest {
                 .hasMessageContaining("full_name must not exceed 255 characters");
     }
 
+    @Test
+    void execute_withNulInFullName_throwsIdentityException() {
+        UpdateProfileCommand command = new UpdateProfileCommand(Caller.user(userId), userId, null, "Alice\u0000Smith", null, null);
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("full_name must not contain control characters");
+    }
+
     // ================================================================
     // Input validation — avatarUrl
     // ================================================================

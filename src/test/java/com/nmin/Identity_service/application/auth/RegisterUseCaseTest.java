@@ -168,4 +168,68 @@ class RegisterUseCaseTest {
         verify(authRepository).findByEmail("alice@example.com");
         assertThat(result.email()).isEqualTo("alice@example.com");
     }
+
+    @Test
+    void execute_withNulInFullName_throwsValidationFailed() {
+        RegisterCommand command = new RegisterCommand(
+                "alice@example.com", "SecurePass1!", "alice_99", "Alice\u0000Smith");
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("full_name");
+
+        verify(authRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_withFullNameExceeding255Chars_throwsValidationFailed() {
+        RegisterCommand command = new RegisterCommand(
+                "alice@example.com", "SecurePass1!", "alice_99", "A".repeat(256));
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("full_name")
+                .hasMessageContaining("255");
+
+        verify(authRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_withNulInEmail_throwsValidationFailed() {
+        RegisterCommand command = new RegisterCommand(
+                "alice\u0000@example.com", "SecurePass1!", "alice_99", "Alice Smith");
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("email");
+
+        verify(authRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_withEmailExceeding100Chars_throwsValidationFailed() {
+        String longEmail = "a".repeat(90) + "@example.com";
+        RegisterCommand command = new RegisterCommand(
+                longEmail, "SecurePass1!", "alice_99", "Alice Smith");
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("email")
+                .hasMessageContaining("100");
+
+        verify(authRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_withPasswordExceeding72Bytes_throwsValidationFailed() {
+        String longPassword = "A1!" + "x".repeat(70);
+        RegisterCommand command = new RegisterCommand(
+                "alice@example.com", longPassword, "alice_99", "Alice Smith");
+
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("72 bytes");
+
+        verify(authRepository, never()).save(any());
+    }
 }

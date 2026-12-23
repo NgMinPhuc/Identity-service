@@ -11,7 +11,8 @@ public enum AuthErrorCode implements ErrorCode {
     INVALID_TOKEN("The provided token is invalid"),
     TOKEN_EXPIRED("The provided token has expired"),
     RATE_LIMIT_EXCEEDED("Too many attempts. Please try again later."),
-    ACCOUNT_SUSPENDED("Account is suspended");
+    ACCOUNT_SUSPENDED("Account is suspended"),
+    ACCOUNT_CREATED_LOGIN_FAILED("Account created, but automatic login failed; please log in");
 
     private final String message;
 

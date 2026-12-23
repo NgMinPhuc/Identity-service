@@ -10,6 +10,7 @@ import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
 import com.nmin.Identity_service.domain.user.exception.UserNotFoundException;
 import com.nmin.Identity_service.domain.user.exception.UsernameAlreadyExistsException;
 import com.nmin.Identity_service.domain.user.repository.UserRepository;
+import com.nmin.Identity_service.domain.validation.TextValidation;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -47,11 +48,8 @@ public class UpdateProfileUseCase {
                         "username must be 3-50 characters and contain only letters, digits, or underscores");
             }
         }
-        if (command.fullName() != null && command.fullName().isBlank()) {
-            throw new IdentityException(UserErrorCode.VALIDATION_FAILED, "full_name must not be blank");
-        }
-        if (command.fullName() != null && command.fullName().length() > 255) {
-            throw new IdentityException(UserErrorCode.VALIDATION_FAILED, "full_name must not exceed 255 characters");
+        if (command.fullName() != null) {
+            TextValidation.validateName(command.fullName(), "full_name", UserErrorCode.VALIDATION_FAILED);
         }
         if (command.avatarUrl() != null && command.avatarUrl().isBlank()) {
             throw new IdentityException(UserErrorCode.VALIDATION_FAILED, "avatar_url must not be blank");

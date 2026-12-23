@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,6 +22,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UserRepositoryImpl implements UserRepository {
+
+    private static final Sort DEFAULT_USER_SORT = Sort.by(
+            Sort.Order.desc("createdAt"),
+            Sort.Order.asc("userId"));
 
     UserJpaRepository jpaRepository;
     UserEntityMapper mapper;
@@ -55,9 +60,25 @@ public class UserRepositoryImpl implements UserRepository {
         int pageIndex = Math.max(0, page);
         String cleanStatus = (statusFilter != null && !statusFilter.isBlank()) ? statusFilter.trim() : null;
         String cleanRole = (roleFilter != null && !roleFilter.isBlank()) ? roleFilter.trim() : null;
-        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+        String cleanSearch = escapeLike(search);
 
-        return jpaRepository.findAllWithFilters(cleanStatus, cleanRole, cleanSearch, PageRequest.of(pageIndex, size))
+        return jpaRepository.findAllWithFilters(
+                        cleanStatus, cleanRole, cleanSearch, PageRequest.of(pageIndex, size, DEFAULT_USER_SORT))
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<User> findAllUsersByOffset(long offset, int size, String statusFilter, String roleFilter, String search) {
+        long safeOffset = Math.max(0L, offset);
+        String cleanStatus = (statusFilter != null && !statusFilter.isBlank()) ? statusFilter.trim() : null;
+        String cleanRole = (roleFilter != null && !roleFilter.isBlank()) ? roleFilter.trim() : null;
+        String cleanSearch = escapeLike(search);
+
+        return jpaRepository.findAllWithFilters(
+                        cleanStatus, cleanRole, cleanSearch,
+                        new OffsetBasedPageRequest(safeOffset, size, DEFAULT_USER_SORT))
                 .stream()
                 .map(mapper::toDomain)
                 .toList();
@@ -72,9 +93,29 @@ public class UserRepositoryImpl implements UserRepository {
     public long countUsers(String statusFilter, String roleFilter, String search) {
         String cleanStatus = (statusFilter != null && !statusFilter.isBlank()) ? statusFilter.trim() : null;
         String cleanRole = (roleFilter != null && !roleFilter.isBlank()) ? roleFilter.trim() : null;
-        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+        String cleanSearch = escapeLike(search);
 
         return jpaRepository.countWithFilters(cleanStatus, cleanRole, cleanSearch);
+    }
+
+    @Override
+    public long countActiveAdmins() {
+        return jpaRepository.countByRoleAndStatusAndDeletedAtIsNull("ADMIN", "ACTIVE");
+    }
+
+    @Override
+    public long countActiveAdminsForUpdate() {
+        return jpaRepository.findActiveAdminsForUpdate().size();
+    }
+
+    static String escapeLike(String search) {
+        if (search == null || search.isBlank()) {
+            return null;
+        }
+        return search.trim()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     @Override
@@ -100,11 +141,14 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     /**
-     * Soft-delete: sets deleted_at = NOW(). Never issues a hard DELETE.
+     * Soft-delete: sets deleted_at = NOW() and scrubs personal data (email, username, full_name,
+     * avatar_url, bio) while keeping the row and user_id intact.
      */
     @Override
     @Transactional
     public void delete(UUID userId) {
-        jpaRepository.updateDeletedAt(userId, LocalDateTime.now());
+        String deletedEmail = "deleted-" + userId + "@deleted.invalid";
+        String deletedUsername = "deleted_" + userId.toString().replace("-", "");
+        jpaRepository.softDeleteAndScrub(userId, deletedEmail, deletedUsername, LocalDateTime.now());
     }
 }

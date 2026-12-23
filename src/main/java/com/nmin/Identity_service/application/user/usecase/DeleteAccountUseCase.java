@@ -12,6 +12,8 @@ import com.nmin.Identity_service.domain.auth.exception.InvalidCredentialsExcepti
 import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
+import com.nmin.Identity_service.domain.user.exception.UserDomainException;
+import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
 import com.nmin.Identity_service.domain.user.exception.UserNotFoundException;
 import com.nmin.Identity_service.domain.user.repository.UserRepository;
 import lombok.AccessLevel;
@@ -51,7 +53,8 @@ public class DeleteAccountUseCase {
         }
 
         UUID userId = command.userId();
-        UUID authId = transactionOperations.execute(status -> {
+        record VerifiedAccount(UUID authId, boolean activeAdmin) {}
+        VerifiedAccount verified = transactionOperations.execute(status -> {
             status.setRollbackOnly();
             User user = userRepository.findById(userId)
                     .filter(u -> !u.isDeleted())
@@ -64,7 +67,12 @@ public class DeleteAccountUseCase {
             if (!passwordGateway.matches(command.password(), auth.getPasswordHash())) {
                 throw new InvalidCredentialsException();
             }
-            return auth.getAuthId();
+            boolean activeAdmin = "ADMIN".equals(user.getRole()) && user.isActive();
+            if (activeAdmin && userRepository.countActiveAdminsForUpdate() <= 1) {
+                log.warn("Rejected deleting last active admin userId: {}", userId);
+                throw new UserDomainException(UserErrorCode.LAST_ACTIVE_ADMIN);
+            }
+            return new VerifiedAccount(auth.getAuthId(), activeAdmin);
         });
 
         // Purge downstream services before local deletion; if either fails, UNAVAILABLE is returned
@@ -72,10 +80,14 @@ public class DeleteAccountUseCase {
         userPurgeGateway.purgeInterviewAndCv(userId);
 
         transactionOperations.executeWithoutResult(status -> {
-            refreshTokenGateway.revokeAll(userId);
+            if (verified.activeAdmin() && userRepository.countActiveAdminsForUpdate() <= 1) {
+                log.warn("Rejected deleting last active admin in final transaction userId: {}", userId);
+                throw new UserDomainException(UserErrorCode.LAST_ACTIVE_ADMIN);
+            }
+            refreshTokenGateway.deleteAll(userId);
             tokenVersionGateway.increment(userId);
             userRepository.delete(userId);
-            authRepository.delete(authId);
+            authRepository.delete(verified.authId());
         });
 
         log.info("Account deleted and purged for userId: {}", userId);
