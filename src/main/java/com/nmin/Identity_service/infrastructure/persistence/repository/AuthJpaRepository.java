@@ -24,8 +24,9 @@ public interface AuthJpaRepository extends JpaRepository<AuthEntity, UUID> {
     @Query("UPDATE AuthEntity e SET e.lastLoginAt = :lastLoginAt WHERE e.authId = :authId")
     void updateLastLoginAt(@Param("authId") UUID authId, @Param("lastLoginAt") LocalDateTime lastLoginAt);
 
-    @Modifying
-    @Query("UPDATE AuthEntity a SET a.deletedAt = :deletedAt WHERE a.authId = :authId AND a.deletedAt IS NULL")
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE AuthEntity a SET a.deletedAt = :deletedAt, a.email = NULL, a.passwordHash = NULL, "
+            + "a.providerId = NULL, a.updatedAt = :deletedAt WHERE a.authId = :authId AND a.deletedAt IS NULL")
     void updateDeletedAt(@Param("authId") UUID authId, @Param("deletedAt") LocalDateTime deletedAt);
 
     @Modifying

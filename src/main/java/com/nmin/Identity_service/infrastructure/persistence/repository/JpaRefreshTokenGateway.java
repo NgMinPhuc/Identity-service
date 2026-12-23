@@ -121,6 +121,12 @@ public class JpaRefreshTokenGateway implements RefreshTokenGateway {
         repository.revokeAllForUser(userId, clock.instant());
     }
 
+    @Override
+    @Transactional
+    public void deleteAll(UUID userId) {
+        repository.deleteAllByUserId(userId);
+    }
+
     private RefreshTokenEntity find(String rawToken) {
         if (rawToken == null || rawToken.isBlank() || rawToken.length() > MAX_TOKEN_LENGTH) {
             throw new InvalidTokenException("Invalid refresh token");

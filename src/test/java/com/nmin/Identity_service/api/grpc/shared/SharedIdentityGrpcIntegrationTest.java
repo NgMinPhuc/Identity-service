@@ -557,4 +557,99 @@ class SharedIdentityGrpcIntegrationTest {
                 .build())))
                 .isEqualTo(Status.Code.ALREADY_EXISTS);
     }
+
+    @Test
+    void listUsers_escapesLikeWildcards_andPreservesOffsetWhenPageSizeChanges() {
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        LoginResponse admin = registerAdmin("admin-" + tag + "@example.com");
+        var adminStub = stubWithToken(admin.getTokens().getAccessToken());
+
+        registerCandidate("plain-" + tag + "@example.com", "Plain " + tag);
+        registerCandidate("under_" + tag + "@example.com", "Under_" + tag);
+        registerCandidate("pct-" + tag + "@example.com", "Pct%100 " + tag);
+
+        // Searching for literal "%" only matches the user with "%" in full_name, not all users
+        ListUsersResponse pctRes = adminStub.listUsers(ListUsersRequest.newBuilder()
+                .setQuery("pct%100 " + tag)
+                .build());
+        assertThat(pctRes.getUsersList()).extracting(u -> u.getDisplayName())
+                .containsExactly("Pct%100 " + tag);
+
+        // Searching for literal "_" is case-insensitive and only matches the user with "_"
+        ListUsersResponse underRes = adminStub.listUsers(ListUsersRequest.newBuilder()
+                .setQuery("UNDER_" + tag)
+                .build());
+        assertThat(underRes.getUsersList()).extracting(u -> u.getDisplayName())
+                .containsExactly("Under_" + tag);
+
+        // Changing page_size mid-pagination (size 1 -> size 2) returns all 3 matching users without duplicates
+        ListUsersResponse p1 = adminStub.listUsers(ListUsersRequest.newBuilder()
+                .setQuery(tag)
+                .setPage(PageRequest.newBuilder().setPageSize(1).build())
+                .build());
+        assertThat(p1.getUsersCount()).isEqualTo(1);
+        assertThat(p1.getPage().getNextPageToken()).isNotBlank();
+
+        ListUsersResponse p2 = adminStub.listUsers(ListUsersRequest.newBuilder()
+                .setQuery(tag)
+                .setPage(PageRequest.newBuilder()
+                        .setPageSize(3)
+                        .setPageToken(p1.getPage().getNextPageToken())
+                        .build())
+                .build());
+        assertThat(p2.getUsersCount()).isEqualTo(3);
+        assertThat(p2.getUsersList()).extracting(u -> u.getUserId())
+                .doesNotContain(p1.getUsers(0).getUserId());
+
+        // Admin cannot disable themselves
+        assertThat(codeOf(() -> adminStub.disableUser(DisableUserRequest.newBuilder()
+                .setUserId(admin.getUser().getUserId())
+                .build())))
+                .isEqualTo(Status.Code.PERMISSION_DENIED);
+    }
+
+    @Test
+    void deleteAccount_scrubsPiiDeletesRefreshTokensAndAllowsReRegistration() {
+        doNothing().when(userPurgeGateway).purgeInterviewAndCv(any());
+        String email = uniqueEmail();
+        RegisterResponse reg = registerCandidate(email, "Sensitive Name");
+        String userId = reg.getUser().getUserId();
+
+        var userStub = stubWithToken(reg.getTokens().getAccessToken());
+        userStub.deleteAccount(DeleteAccountRequest.newBuilder().setPassword("SecurePass1!").build());
+
+        var userRow = jdbc.queryForMap(
+                "SELECT email, username, full_name, status, deleted_at FROM users WHERE user_id = ?",
+                UUID.fromString(userId));
+        assertThat(userRow.get("DELETED_AT")).isNotNull();
+        assertThat(userRow.get("EMAIL")).isEqualTo("deleted-" + userId + "@deleted.invalid");
+        assertThat(userRow.get("USERNAME")).isEqualTo("deleted_" + userId.replace("-", ""));
+        assertThat(userRow.get("FULL_NAME")).isNull();
+        assertThat(userRow.get("STATUS")).isEqualTo("INACTIVE");
+
+        var authRow = jdbc.queryForMap(
+                "SELECT a.email, a.password_hash, a.deleted_at FROM auth a JOIN users u ON u.auth_id = a.auth_id WHERE u.user_id = ?",
+                UUID.fromString(userId));
+        assertThat(authRow.get("DELETED_AT")).isNotNull();
+        assertThat(authRow.get("EMAIL")).isNull();
+        assertThat(authRow.get("PASSWORD_HASH")).isNull();
+
+        Integer tokenCount = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ?",
+                Integer.class,
+                UUID.fromString(userId));
+        assertThat(tokenCount).isZero();
+
+        // Login with deleted email fails cleanly with UNAUTHENTICATED
+        assertThat(codeOf(() -> stubWithIp().login(LoginRequest.newBuilder()
+                .setEmail(email)
+                .setPassword("SecurePass1!")
+                .build())))
+                .isEqualTo(Status.Code.UNAUTHENTICATED);
+
+        // Same email can be registered again
+        RegisterResponse reReg = registerCandidate(email, "New Name");
+        assertThat(reReg.getUser().getEmail()).isEqualTo(email);
+        assertThat(reReg.getUser().getUserId()).isNotEqualTo(userId);
+    }
 }

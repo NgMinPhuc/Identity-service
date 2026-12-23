@@ -41,6 +41,7 @@ public class SharedIdentityGrpcMapper {
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 100;
     static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
+    private static final String PAGE_TOKEN_PREFIX = "v2:";
 
     public User toUser(com.nmin.Identity_service.domain.user.User user, Collection<String> roleNames) {
         User.Builder builder = User.newBuilder()
@@ -86,8 +87,7 @@ public class SharedIdentityGrpcMapper {
         int pageSize = request.hasPage() && request.getPage().getPageSize() > 0
                 ? Math.min(request.getPage().getPageSize(), MAX_PAGE_SIZE)
                 : DEFAULT_PAGE_SIZE;
-        int offset = decodeOffset(request.hasPage() ? request.getPage().getPageToken() : "");
-        int page = offset / pageSize;
+        long offset = decodeOffset(request.hasPage() ? request.getPage().getPageToken() : "");
 
         String statusFilter = request.hasStatusFilter() && request.getStatusFilter() != UserStatus.USER_STATUS_UNSPECIFIED
                 ? mapStatusToDomain(request.getStatusFilter())
@@ -99,14 +99,17 @@ public class SharedIdentityGrpcMapper {
                 ? request.getQuery().trim()
                 : null;
 
-        return new ListUsersCommand(page, pageSize, statusFilter, roleFilter, query);
+        return ListUsersCommand.byOffset(offset, pageSize, statusFilter, roleFilter, query);
     }
 
     public ListUsersResponse toListUsersResponse(ListUsersResult result, int page, int pageSize) {
-        int offset = page * pageSize;
+        return toListUsersResponse(result, (long) page * pageSize);
+    }
+
+    public ListUsersResponse toListUsersResponse(ListUsersResult result, long offset) {
         List<User> users = result.users().stream().map(this::toUser).toList();
         String nextToken = (offset + users.size()) < result.totalCount()
-                ? encodeOffset(offset + pageSize)
+                ? encodeOffset(offset + users.size())
                 : "";
 
         return ListUsersResponse.newBuilder()
@@ -212,13 +215,16 @@ public class SharedIdentityGrpcMapper {
                 .build();
     }
 
-    private int decodeOffset(String token) {
+    private long decodeOffset(String token) {
         if (token == null || token.isBlank()) {
-            return 0;
+            return 0L;
         }
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(token.trim()), StandardCharsets.UTF_8);
-            int offset = Integer.parseInt(decoded);
+            if (!decoded.startsWith(PAGE_TOKEN_PREFIX)) {
+                throw new IdentityException(UserErrorCode.VALIDATION_FAILED, "Invalid page_token");
+            }
+            long offset = Long.parseLong(decoded.substring(PAGE_TOKEN_PREFIX.length()));
             if (offset < 0) {
                 throw new IdentityException(UserErrorCode.VALIDATION_FAILED, "Invalid page_token");
             }
@@ -228,9 +234,9 @@ public class SharedIdentityGrpcMapper {
         }
     }
 
-    private String encodeOffset(int offset) {
+    private String encodeOffset(long offset) {
         return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(Integer.toString(offset).getBytes(StandardCharsets.UTF_8));
+                .encodeToString((PAGE_TOKEN_PREFIX + offset).getBytes(StandardCharsets.UTF_8));
     }
 
     private String nullToEmpty(String value) {

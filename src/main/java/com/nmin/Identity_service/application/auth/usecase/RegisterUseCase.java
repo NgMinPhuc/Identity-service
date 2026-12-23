@@ -10,6 +10,7 @@ import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
 import com.nmin.Identity_service.domain.user.repository.UserRepository;
+import com.nmin.Identity_service.domain.validation.TextValidation;
 import com.nmin.Identity_service.application.auth.gateway.PasswordGateway;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +32,6 @@ public class RegisterUseCase {
 
     // Seeded USER role — see V20260703__init_schema.sql
     private static final UUID USER_ROLE_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     private static final Pattern USERNAME_PATTERN =
             Pattern.compile("^[A-Za-z0-9_]{3,50}$");
 
@@ -93,11 +92,10 @@ public class RegisterUseCase {
                 !org.springframework.util.StringUtils.hasText(command.fullName())) {
             throw new IdentityException(AuthErrorCode.VALIDATION_FAILED, "Missing required fields");
         }
-        
+
         PasswordPolicy.requireStrong(command.password());
-        if (!EMAIL_PATTERN.matcher(command.email().trim()).matches()) {
-            throw new IdentityException(AuthErrorCode.VALIDATION_FAILED, "Email format is invalid");
-        }
+        TextValidation.validateEmail(command.email(), AuthErrorCode.VALIDATION_FAILED);
+        TextValidation.validateName(command.fullName(), "full_name", AuthErrorCode.VALIDATION_FAILED);
         if (isBlank(command.username())) {
             throw new IdentityException(AuthErrorCode.VALIDATION_FAILED, "Username is required");
         }

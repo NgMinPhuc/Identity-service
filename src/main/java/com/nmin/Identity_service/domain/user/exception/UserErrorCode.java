@@ -12,6 +12,8 @@ public enum UserErrorCode implements ErrorCode {
     PERMISSION_DENIED("You do not have permission to access this resource"),
     ROLE_NOT_FOUND("Role not found"),
     CANNOT_CHANGE_OWN_ROLE("You cannot change your own role"),
+    CANNOT_DISABLE_OWN_ACCOUNT("You cannot disable your own account"),
+    LAST_ACTIVE_ADMIN("Cannot modify or delete the last active admin"),
     DOWNSTREAM_UNAVAILABLE("Downstream service unavailable while deleting account; please retry");
 
     private final String message;

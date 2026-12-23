@@ -30,5 +30,10 @@ public interface RefreshTokenGateway {
     /** Revokes every active refresh token of the user. */
     void revokeAll(UUID userId);
 
+    /** Deletes all refresh token rows of the user (used on account deletion). */
+    default void deleteAll(UUID userId) {
+        revokeAll(userId);
+    }
+
     record RotatedRefreshToken(UUID userId, String newToken) {}
 }

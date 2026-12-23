@@ -84,6 +84,35 @@ class SharedIdentityGrpcMapperTest {
     }
 
     @Test
+    void toListUsersCommand_rejectsLegacyUnprefixedOffsetToken() {
+        String legacyToken = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("20".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> mapper.toListUsersCommand(ListUsersRequest.newBuilder()
+                .setPage(PageRequest.newBuilder().setPageToken(legacyToken).build())
+                .build()))
+                .isInstanceOf(IdentityException.class);
+    }
+
+    @Test
+    void listUsersPagination_preservesOffsetWhenPageSizeChanges() {
+        List<UserSummary> summaries = List.of(
+                new UserSummary(UUID.randomUUID(), "u1", "u1@x.com", "User One", "ACTIVE", List.of("USER"), LocalDateTime.now()),
+                new UserSummary(UUID.randomUUID(), "u2", "u2@x.com", "User Two", "ACTIVE", List.of("USER"), LocalDateTime.now())
+        );
+
+        ListUsersResponse firstPage = mapper.toListUsersResponse(new ListUsersResult(summaries, 10), 0L);
+        ListUsersCommand nextCmd = mapper.toListUsersCommand(ListUsersRequest.newBuilder()
+                .setPage(PageRequest.newBuilder()
+                        .setPageSize(5)
+                        .setPageToken(firstPage.getPage().getNextPageToken())
+                        .build())
+                .build());
+
+        assertThat(nextCmd.resolvedOffset()).isEqualTo(2L);
+        assertThat(nextCmd.size()).isEqualTo(5);
+    }
+
+    @Test
     void parseJwks_extractsRsaPublicKeyFields() throws Exception {
         RSAKey key = new RSAKeyGenerator(2048)
                 .keyUse(KeyUse.SIGNATURE)
