@@ -11,7 +11,11 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -77,6 +81,20 @@ public class AuthRepositoryImpl implements AuthRepository {
     @Override
     public List<String> findRoleNamesByAuthId(UUID authId) {
         return jpaRepository.findRoleNamesByAuthId(authId);
+    }
+
+    @Override
+    public Map<UUID, List<String>> findRoleNamesByAuthIds(Collection<UUID> authIds) {
+        if (authIds == null || authIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<String>> result = new HashMap<>();
+        for (Object[] row : jpaRepository.findRoleNamesByAuthIds(authIds)) {
+            UUID authId = (UUID) row[0];
+            String roleName = (String) row[1];
+            result.computeIfAbsent(authId, k -> new ArrayList<>()).add(roleName);
+        }
+        return result;
     }
 
     @Override

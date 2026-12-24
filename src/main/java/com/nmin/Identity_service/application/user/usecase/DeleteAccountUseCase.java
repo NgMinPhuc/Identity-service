@@ -67,7 +67,8 @@ public class DeleteAccountUseCase {
             if (!passwordGateway.matches(command.password(), auth.getPasswordHash())) {
                 throw new InvalidCredentialsException();
             }
-            boolean activeAdmin = "ADMIN".equals(user.getRole()) && user.isActive();
+            boolean activeAdmin = user.isActive()
+                    && authRepository.findRoleNamesByAuthId(user.getAuthId()).contains("ADMIN");
             if (activeAdmin && userRepository.countActiveAdminsForUpdate() <= 1) {
                 log.warn("Rejected deleting last active admin userId: {}", userId);
                 throw new UserDomainException(UserErrorCode.LAST_ACTIVE_ADMIN);

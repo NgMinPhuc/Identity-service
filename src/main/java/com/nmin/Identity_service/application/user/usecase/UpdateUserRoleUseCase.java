@@ -50,9 +50,9 @@ public class UpdateUserRoleUseCase {
         Role role = roleRepository.findById(command.roleId())
                 .orElseThrow(RoleNotFoundException::new);
 
-        if ("ADMIN".equals(user.getRole())
-                && user.isActive()
+        if (user.isActive()
                 && !"ADMIN".equals(role.name())
+                && authRepository.findRoleNamesByAuthId(user.getAuthId()).contains("ADMIN")
                 && userRepository.countActiveAdminsForUpdate() <= 1) {
             log.warn("Rejected demoting last active admin userId: {}", command.userId());
             throw new UserDomainException(UserErrorCode.LAST_ACTIVE_ADMIN);

@@ -6,6 +6,7 @@ import com.nmin.Identity_service.application.user.command.Caller;
 import com.nmin.Identity_service.application.user.command.UpdateUserStatusCommand;
 import com.nmin.Identity_service.application.user.result.UpdateUserStatusResult;
 import com.nmin.Identity_service.application.user.usecase.UpdateUserStatusUseCase;
+import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.exception.IdentityException;
 import com.nmin.Identity_service.domain.user.User;
 import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +34,8 @@ class UpdateUserStatusUseCaseTest {
     @Mock
     UserRepository userRepository;
     @Mock
+    AuthRepository authRepository;
+    @Mock
     TokenVersionGateway tokenVersionGateway;
     @Mock
     RefreshTokenGateway refreshTokenGateway;
@@ -44,11 +48,11 @@ class UpdateUserStatusUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new UpdateUserStatusUseCase(userRepository, tokenVersionGateway, refreshTokenGateway);
+        useCase = new UpdateUserStatusUseCase(userRepository, authRepository, tokenVersionGateway, refreshTokenGateway);
 
         otherAdmin = User.create(UUID.randomUUID(), "admin2@example.com", "admin2", "Admin Two");
         otherAdmin.setUserId(otherAdminId);
-        otherAdmin.setRole("ADMIN");
+        otherAdmin.setRole(null);
         otherAdmin.setStatus("ACTIVE");
     }
 
@@ -67,6 +71,7 @@ class UpdateUserStatusUseCaseTest {
     @Test
     void execute_whenDisablingLastActiveAdmin_throwsLastActiveAdmin() {
         when(userRepository.findById(otherAdminId)).thenReturn(Optional.of(otherAdmin));
+        when(authRepository.findRoleNamesByAuthId(otherAdmin.getAuthId())).thenReturn(List.of("ADMIN"));
         when(userRepository.countActiveAdminsForUpdate()).thenReturn(1L);
 
         UpdateUserStatusCommand command = new UpdateUserStatusCommand(Caller.admin(adminId), otherAdminId, "INACTIVE");
@@ -81,6 +86,7 @@ class UpdateUserStatusUseCaseTest {
     @Test
     void execute_whenDisablingAdminWithAnotherActiveAdmin_succeeds() {
         when(userRepository.findById(otherAdminId)).thenReturn(Optional.of(otherAdmin));
+        when(authRepository.findRoleNamesByAuthId(otherAdmin.getAuthId())).thenReturn(List.of("ADMIN"));
         when(userRepository.countActiveAdminsForUpdate()).thenReturn(2L);
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
