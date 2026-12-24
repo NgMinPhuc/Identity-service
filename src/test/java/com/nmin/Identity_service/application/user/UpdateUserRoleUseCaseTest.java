@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -175,10 +176,11 @@ class UpdateUserRoleUseCaseTest {
     @Test
     void execute_whenDemotingLastActiveAdmin_throwsLastActiveAdmin() {
         UUID userRoleId = UUID.fromString("00000000-0000-0000-0000-000000000002");
-        activeUser.setRole("ADMIN");
+        activeUser.setRole(null);
         when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
         when(roleRepository.findById(userRoleId))
                 .thenReturn(Optional.of(new Role(userRoleId, "USER", "Candidate", true)));
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("ADMIN"));
         when(userRepository.countActiveAdminsForUpdate()).thenReturn(1L);
 
         assertThatThrownBy(() -> useCase.execute(new UpdateUserRoleCommand(admin, userId, userRoleId)))

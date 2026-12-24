@@ -44,7 +44,9 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 
     @Query("SELECT u FROM UserEntity u WHERE u.deletedAt IS NULL " +
            "AND (CAST(:status AS string) IS NULL OR u.status = CAST(:status AS string)) " +
-           "AND (CAST(:role AS string) IS NULL OR u.role = CAST(:role AS string)) " +
+           "AND (CAST(:role AS string) IS NULL OR EXISTS (" +
+           "     SELECT 1 FROM AuthRoleEntity ar JOIN RoleEntity r ON ar.roleId = r.roleId " +
+           "     WHERE ar.authId = u.authId AND r.deletedAt IS NULL AND r.name = CAST(:role AS string))) " +
            "AND (CAST(:search AS string) IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\' " +
            "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\' " +
            "     OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\')")
@@ -53,16 +55,24 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 
     @Query("SELECT COUNT(u) FROM UserEntity u WHERE u.deletedAt IS NULL " +
            "AND (CAST(:status AS string) IS NULL OR u.status = CAST(:status AS string)) " +
-           "AND (CAST(:role AS string) IS NULL OR u.role = CAST(:role AS string)) " +
+           "AND (CAST(:role AS string) IS NULL OR EXISTS (" +
+           "     SELECT 1 FROM AuthRoleEntity ar JOIN RoleEntity r ON ar.roleId = r.roleId " +
+           "     WHERE ar.authId = u.authId AND r.deletedAt IS NULL AND r.name = CAST(:role AS string))) " +
            "AND (CAST(:search AS string) IS NULL OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\' " +
            "     OR LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\' " +
            "     OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) ESCAPE '\\')")
     long countWithFilters(@Param("status") String status, @Param("role") String role, @Param("search") String search);
 
-    long countByRoleAndStatusAndDeletedAtIsNull(String role, String status);
+    @Query("SELECT COUNT(u) FROM UserEntity u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL " +
+           "AND EXISTS (SELECT 1 FROM AuthRoleEntity ar JOIN RoleEntity r ON ar.roleId = r.roleId " +
+           "WHERE ar.authId = u.authId AND r.deletedAt IS NULL AND r.name = 'ADMIN')")
+    long countActiveAdmins();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM UserEntity u WHERE u.role = 'ADMIN' AND u.status = 'ACTIVE' AND u.deletedAt IS NULL ORDER BY u.userId ASC")
+    @Query("SELECT u FROM UserEntity u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL " +
+           "AND EXISTS (SELECT 1 FROM AuthRoleEntity ar JOIN RoleEntity r ON ar.roleId = r.roleId " +
+           "WHERE ar.authId = u.authId AND r.deletedAt IS NULL AND r.name = 'ADMIN') " +
+           "ORDER BY u.userId ASC")
     List<UserEntity> findActiveAdminsForUpdate();
 
     @Query("SELECT u.tokenVersion FROM UserEntity u WHERE u.userId = :userId")

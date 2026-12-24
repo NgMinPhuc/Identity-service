@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,6 +40,10 @@ public interface AuthJpaRepository extends JpaRepository<AuthEntity, UUID> {
             WHERE ar.auth_id = :authId AND r.deleted_at IS NULL
             """, nativeQuery = true)
     List<String> findRoleNamesByAuthId(@Param("authId") UUID authId);
+
+    @Query("SELECT ar.authId, r.name FROM AuthRoleEntity ar JOIN RoleEntity r ON ar.roleId = r.roleId "
+            + "WHERE ar.authId IN :authIds AND r.deletedAt IS NULL ORDER BY r.name ASC")
+    List<Object[]> findRoleNamesByAuthIds(@Param("authIds") Collection<UUID> authIds);
 
     @Query(value = """
             SELECT DISTINCT p.name FROM permission p

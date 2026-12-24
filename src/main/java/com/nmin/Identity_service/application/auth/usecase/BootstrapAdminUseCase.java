@@ -36,8 +36,8 @@ public class BootstrapAdminUseCase {
 
     static final String ADMIN_ROLE_NAME = "ADMIN";
     private static final String LOCAL_PROVIDER = "LOCAL";
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     AuthRepository authRepository;
     UserRepository userRepository;

@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -143,11 +144,12 @@ class DeleteAccountUseCaseTest {
 
     @Test
     void execute_whenLastActiveAdmin_throwsLastActiveAdminAndNeverPurges() {
-        user.setRole("ADMIN");
+        user.setRole(null);
         user.setStatus("ACTIVE");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(authRepository.findById(authId)).thenReturn(Optional.of(auth));
         when(passwordGateway.matches("SecurePass1!", "$2a$12$hash")).thenReturn(true);
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("ADMIN"));
         when(userRepository.countActiveAdminsForUpdate()).thenReturn(1L);
 
         assertThatThrownBy(() -> useCase.execute(new DeleteAccountCommand(userId, "SecurePass1!")))
@@ -162,11 +164,12 @@ class DeleteAccountUseCaseTest {
 
     @Test
     void execute_whenLastActiveAdminInFinalTransaction_throwsAndSkipsLocalDelete() {
-        user.setRole("ADMIN");
+        user.setRole(null);
         user.setStatus("ACTIVE");
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(authRepository.findById(authId)).thenReturn(Optional.of(auth));
         when(passwordGateway.matches("SecurePass1!", "$2a$12$hash")).thenReturn(true);
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("ADMIN"));
         when(userRepository.countActiveAdminsForUpdate()).thenReturn(2L, 1L);
 
         assertThatThrownBy(() -> useCase.execute(new DeleteAccountCommand(userId, "SecurePass1!")))

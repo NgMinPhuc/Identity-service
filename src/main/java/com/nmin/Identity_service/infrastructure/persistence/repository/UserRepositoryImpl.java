@@ -100,12 +100,15 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public long countActiveAdmins() {
-        return jpaRepository.countByRoleAndStatusAndDeletedAtIsNull("ADMIN", "ACTIVE");
+        return jpaRepository.countActiveAdmins();
     }
 
     @Override
     public long countActiveAdminsForUpdate() {
-        return jpaRepository.findActiveAdminsForUpdate().size();
+        // Lock first, then count in a new statement: after waiting for the lock, PostgreSQL
+        // re-checks only the locked users row, so a role removed meanwhile would still be counted.
+        jpaRepository.findActiveAdminsForUpdate();
+        return jpaRepository.countActiveAdmins();
     }
 
     static String escapeLike(String search) {
