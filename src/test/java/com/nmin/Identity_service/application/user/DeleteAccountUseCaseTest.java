@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -92,7 +93,7 @@ class DeleteAccountUseCaseTest {
 
         InOrder order = inOrder(userPurgeGateway, refreshTokenGateway, tokenVersionGateway, userRepository, authRepository);
         order.verify(userPurgeGateway).purgeInterviewAndCv(userId);
-        order.verify(refreshTokenGateway).revokeAll(userId);
+        order.verify(refreshTokenGateway).deleteAll(userId);
         order.verify(tokenVersionGateway).increment(userId);
         order.verify(userRepository).delete(userId);
         order.verify(authRepository).delete(authId);
@@ -135,8 +136,47 @@ class DeleteAccountUseCaseTest {
                 .extracting(e -> ((IdentityException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.DOWNSTREAM_UNAVAILABLE);
 
-        verify(refreshTokenGateway, never()).revokeAll(any());
+        verify(refreshTokenGateway, never()).deleteAll(any());
         verify(tokenVersionGateway, never()).increment(any());
+        verify(userRepository, never()).delete(any());
+        verify(authRepository, never()).delete(any());
+    }
+
+    @Test
+    void execute_whenLastActiveAdmin_throwsLastActiveAdminAndNeverPurges() {
+        user.setRole(null);
+        user.setStatus("ACTIVE");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(authRepository.findById(authId)).thenReturn(Optional.of(auth));
+        when(passwordGateway.matches("SecurePass1!", "$2a$12$hash")).thenReturn(true);
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("ADMIN"));
+        when(userRepository.countActiveAdminsForUpdate()).thenReturn(1L);
+
+        assertThatThrownBy(() -> useCase.execute(new DeleteAccountCommand(userId, "SecurePass1!")))
+                .isInstanceOf(IdentityException.class)
+                .extracting(e -> ((IdentityException) e).getErrorCode())
+                .isEqualTo(UserErrorCode.LAST_ACTIVE_ADMIN);
+
+        verify(userPurgeGateway, never()).purgeInterviewAndCv(any());
+        verify(userRepository, never()).delete(any());
+        verify(authRepository, never()).delete(any());
+    }
+
+    @Test
+    void execute_whenLastActiveAdminInFinalTransaction_throwsAndSkipsLocalDelete() {
+        user.setRole(null);
+        user.setStatus("ACTIVE");
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(authRepository.findById(authId)).thenReturn(Optional.of(auth));
+        when(passwordGateway.matches("SecurePass1!", "$2a$12$hash")).thenReturn(true);
+        when(authRepository.findRoleNamesByAuthId(authId)).thenReturn(List.of("ADMIN"));
+        when(userRepository.countActiveAdminsForUpdate()).thenReturn(2L, 1L);
+
+        assertThatThrownBy(() -> useCase.execute(new DeleteAccountCommand(userId, "SecurePass1!")))
+                .isInstanceOf(IdentityException.class)
+                .extracting(e -> ((IdentityException) e).getErrorCode())
+                .isEqualTo(UserErrorCode.LAST_ACTIVE_ADMIN);
+
         verify(userRepository, never()).delete(any());
         verify(authRepository, never()).delete(any());
     }

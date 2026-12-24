@@ -24,10 +24,23 @@ public interface UserRepository {
         return findAllUsers(page, size, statusFilter, search);
     }
 
+    default List<User> findAllUsersByOffset(long offset, int size, String statusFilter, String roleFilter, String search) {
+        int page = size > 0 ? (int) (offset / size) : 0;
+        return findAllUsers(page, size, statusFilter, roleFilter, search);
+    }
+
     long countUsers(String statusFilter, String search);
 
     default long countUsers(String statusFilter, String roleFilter, String search) {
         return countUsers(statusFilter, search);
+    }
+
+    default long countActiveAdmins() {
+        return 0L;
+    }
+
+    default long countActiveAdminsForUpdate() {
+        return countActiveAdmins();
     }
 
     void delete(UUID userId);

@@ -3,6 +3,7 @@ package com.nmin.Identity_service.application.user;
 import com.nmin.Identity_service.application.user.command.ListUsersCommand;
 import com.nmin.Identity_service.application.user.result.ListUsersResult;
 import com.nmin.Identity_service.application.user.usecase.ListUsersUseCase;
+import com.nmin.Identity_service.domain.auth.repository.AuthRepository;
 import com.nmin.Identity_service.domain.user.User;
 import com.nmin.Identity_service.domain.user.exception.UserDomainException;
 import com.nmin.Identity_service.domain.user.exception.UserErrorCode;
@@ -14,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +31,8 @@ class ListUsersUseCaseTest {
 
     @Mock
     UserRepository userRepository;
+    @Mock
+    AuthRepository authRepository;
 
     ListUsersUseCase useCase;
 
@@ -36,7 +40,7 @@ class ListUsersUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new ListUsersUseCase(userRepository);
+        useCase = new ListUsersUseCase(userRepository, authRepository);
     }
 
     @Test
@@ -51,6 +55,8 @@ class ListUsersUseCaseTest {
 
         when(userRepository.findAllUsers(0, 10, null, null)).thenReturn(List.of(user1, user2));
         when(userRepository.countUsers(null, null)).thenReturn(2L);
+        when(authRepository.findRoleNamesByAuthIds(List.of(authId, user2.getAuthId())))
+                .thenReturn(Map.of(authId, List.of("ADMIN"), user2.getAuthId(), List.of("USER")));
 
         ListUsersResult result = useCase.execute(new ListUsersCommand(0, 10, null, null));
 
@@ -61,6 +67,8 @@ class ListUsersUseCaseTest {
         assertThat(result.users().get(0).email()).isEqualTo("alice@example.com");
         assertThat(result.users().get(0).fullName()).isEqualTo("Alice");
         assertThat(result.users().get(0).status()).isEqualTo("ACTIVE");
+        assertThat(result.users().get(0).roles()).containsExactly("ADMIN");
+        assertThat(result.users().get(1).roles()).containsExactly("USER");
     }
 
     @Test

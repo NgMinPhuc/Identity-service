@@ -41,6 +41,7 @@ public final class GrpcErrors {
             Map.entry(AuthErrorCode.TOKEN_EXPIRED, Status.Code.UNAUTHENTICATED),
             Map.entry(AuthErrorCode.RATE_LIMIT_EXCEEDED, Status.Code.RESOURCE_EXHAUSTED),
             Map.entry(AuthErrorCode.ACCOUNT_SUSPENDED, Status.Code.PERMISSION_DENIED),
+            Map.entry(AuthErrorCode.ACCOUNT_CREATED_LOGIN_FAILED, Status.Code.UNAVAILABLE),
             Map.entry(UserErrorCode.VALIDATION_FAILED, Status.Code.INVALID_ARGUMENT),
             Map.entry(UserErrorCode.USER_NOT_FOUND, Status.Code.NOT_FOUND),
             Map.entry(UserErrorCode.USERNAME_ALREADY_EXISTS, Status.Code.ALREADY_EXISTS),
@@ -49,6 +50,8 @@ public final class GrpcErrors {
             Map.entry(UserErrorCode.PERMISSION_DENIED, Status.Code.PERMISSION_DENIED),
             Map.entry(UserErrorCode.ROLE_NOT_FOUND, Status.Code.NOT_FOUND),
             Map.entry(UserErrorCode.CANNOT_CHANGE_OWN_ROLE, Status.Code.PERMISSION_DENIED),
+            Map.entry(UserErrorCode.CANNOT_DISABLE_OWN_ACCOUNT, Status.Code.PERMISSION_DENIED),
+            Map.entry(UserErrorCode.LAST_ACTIVE_ADMIN, Status.Code.FAILED_PRECONDITION),
             Map.entry(UserErrorCode.DOWNSTREAM_UNAVAILABLE, Status.Code.UNAVAILABLE));
 
     private GrpcErrors() {

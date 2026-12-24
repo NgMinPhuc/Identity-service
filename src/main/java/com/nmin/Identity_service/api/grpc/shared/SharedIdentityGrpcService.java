@@ -68,6 +68,7 @@ import io.grpc.stub.StreamObserver;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.grpc.server.service.GrpcService;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -79,6 +80,7 @@ import java.util.UUID;
  * gRPC adapter implementing the shared {@code identity.IdentityService} contract from
  * {@code Interview-proto}, delegating to existing application use cases.
  */
+@Slf4j
 @GrpcService
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
@@ -106,14 +108,21 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
     @Override
     public void register(RegisterRequest request, StreamObserver<RegisterResponse> responseObserver) {
         String username = usernameGenerator.generateFromEmail(request.getEmail());
-        registerUseCase.execute(new RegisterCommand(
+        var registerResult = registerUseCase.execute(new RegisterCommand(
                 request.getEmail(),
                 request.getPassword(),
                 username,
                 request.getDisplayName()));
 
-        LoginResult loginResult = loginUseCase.execute(new LoginCommand(request.getEmail(), request.getPassword()));
-        User user = loadUserProto(loginResult.userId());
+        LoginResult loginResult;
+        User user;
+        try {
+            loginResult = loginUseCase.execute(new LoginCommand(request.getEmail(), request.getPassword()));
+            user = loadUserProto(loginResult.userId());
+        } catch (Exception e) {
+            log.warn("Account created for authId={} but automatic login failed", registerResult.authId(), e);
+            throw new IdentityException(AuthErrorCode.ACCOUNT_CREATED_LOGIN_FAILED);
+        }
 
         responseObserver.onNext(RegisterResponse.newBuilder()
                 .setUser(user)
@@ -195,7 +204,7 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
     public void listUsers(ListUsersRequest request, StreamObserver<ListUsersResponse> responseObserver) {
         ListUsersCommand command = mapper.toListUsersCommand(request);
         ListUsersResult result = listUsersUseCase.execute(command);
-        responseObserver.onNext(mapper.toListUsersResponse(result, command.page(), command.size()));
+        responseObserver.onNext(mapper.toListUsersResponse(result, command.resolvedOffset()));
         responseObserver.onCompleted();
     }
 
@@ -218,7 +227,7 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
     @PreAuthorize("hasAuthority('admin:update_user')")
     public void disableUser(DisableUserRequest request, StreamObserver<DisableUserResponse> responseObserver) {
         UUID userId = mapper.requireUuid(request.getUserId(), "user_id");
-        updateUserStatusUseCase.execute(new UpdateUserStatusCommand(userId, "INACTIVE"));
+        updateUserStatusUseCase.execute(new UpdateUserStatusCommand(CallerContext.current(), userId, "INACTIVE"));
         User user = loadUserProto(userId);
         responseObserver.onNext(DisableUserResponse.newBuilder().setUser(user).build());
         responseObserver.onCompleted();
@@ -228,7 +237,7 @@ public class SharedIdentityGrpcService extends IdentityServiceGrpc.IdentityServi
     @PreAuthorize("hasAuthority('admin:update_user')")
     public void enableUser(EnableUserRequest request, StreamObserver<EnableUserResponse> responseObserver) {
         UUID userId = mapper.requireUuid(request.getUserId(), "user_id");
-        updateUserStatusUseCase.execute(new UpdateUserStatusCommand(userId, "ACTIVE"));
+        updateUserStatusUseCase.execute(new UpdateUserStatusCommand(CallerContext.current(), userId, "ACTIVE"));
         User user = loadUserProto(userId);
         responseObserver.onNext(EnableUserResponse.newBuilder().setUser(user).build());
         responseObserver.onCompleted();
